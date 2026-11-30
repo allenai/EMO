@@ -272,8 +272,8 @@ VARIANTS = [("A", "EMO 512e, 4 sub-models", "#2563eb", "the main experiment"),
             ("5N", "K-means expert groups", "#be185d", "does grouping similar experts help: EMO 512e cut into 8 sub-models by k-means on the experts' router rows instead of at random, 10B to 20B"),
             ("5O", "Frequent re-partitioning", "#be123c", "does re-drawing the expert groups often keep the merge close to joint training: mixed-pool EMO 512e, 8 sub-models re-partitioned every ~100M tokens and 4 sub-models every 5B, 10B to 61B"),
             ("5P", "More shared experts", "#0f766e", "does a larger always-active shared part make the split cheaper: EMO 512e with 4 shared experts instead of 1, trained from scratch, 4 and 8 sub-models at LR 4e-4, 10B to 30B"),
-            ("5Q", "12 sub-models with periodic syncs", "#b45309", "can the split go finer if the sub-models are averaged often: mixed-pool EMO 512e cut into 12 sub-models that are merged every 2B tokens, with the sub-model LR re-tuned, 10B to 30B"),
-            ("5R", "Splitting only the later layers", "#db2777", "does keeping the early layers whole make the split cheap: expert layers 1 to 4 whole in every sub-model, only layers 5 to 9 split, 8 and 12 sub-models, mixed-pool EMO 512e (synced every 2B) and EMO 512e (never merged), 10B to 30B")]
+            ("5Q", "The mixed-pool model (20% random pools)", "#b45309", "how the EMO 512e model trained with 20% random document pools splits, next to EMO 512e: joint training, 4, 8 and 12 sub-models with only layer 1 whole, fixed, re-partitioned and synced"),
+            ("5R", "Which layers to split", "#db2777", "which expert layers must stay whole for the merge to match joint training: layer 1, layers 1 and 5, layers 1 to 4, or layers 1, 3, 5, 9; 8 and 12 sub-models, mixed-pool EMO 512e and EMO 512e, 10B to 30B")]
 
 
 def variant(letter, inner, tab="q3"):
@@ -1724,77 +1724,103 @@ KMEANS_TAKE = [   # short observations, one line each, no numbers
 
 
 WHOLE4_TAKE = [   # short observations, one line each, no numbers
-    "Keeping more layers whole removes most of the merge gap in every case tested: 8 and 12 sub-models, both start models, with and without syncing.",
+    "The more of the model is kept whole, the closer the merge is to joint training: one whole layer is worst, two are better, four are best, for 8 and 12 sub-models and for both models.",
     "Which layers are whole matters as much as how many: layers 1, 3, 5, 9 are clearly better than layers 1 to 4 at the same sub-model size.",
     "With layers 1, 3, 5, 9 whole the 8-sub-model merge is ahead of joint training at every point for both models, and the 12-sub-model merge is ahead or level.",
-    "Two whole layers (1 and 5) are not enough: every run ends behind joint training, the 12-sub-model ones clearly, though still ahead of keeping only layer 1 whole.",
+    "Two whole layers (1 and 5) are not enough: every run ends behind joint training, the 12-sub-model ones clearly.",
     "Mixed-pool EMO with syncing keeps its lead over joint training almost unchanged to 30B; EMO 512e without any merging loses it slowly.",
     "The sub-models train at half the joint run's learning rate, and no joint run at that rate exists, so part of the lead may be the learning rate.",
     "The two models differ in start model and in syncing at once, so the difference between them cannot be put down to either one."]
 
 
 def whole4_section():
-    """Box 5R (user requests 2026-11-23): expert layers 1-4 whole in every sub-model, only layers 5-9 split; 8 and 12 sub-models at LR 4e-4, 10B -> 30B. Mixed-pool EMO 512e:
-    synced every 2B on a fixed partition (squares_sync12.sh run). EMO 512e: never merged during training (nosync). Explorer lines w8 / sw8 / w12 / sw12 in both panels."""
+    """Box 5R (user requests 2026-11-23 / 24; restructured 2026-11-30 as the layer ablation): which expert layers stay whole in every sub-model -- {1}, {1,5}, {1-4}, {1,3,5,9} -- for
+    8 and 12 sub-models at LR 4e-4, 10B -> 30B. Mixed-pool EMO 512e: synced every 2B on a fixed partition (squares_sync12.sh run). EMO 512e: never merged during training
+    (nosync). Explorer lines w8 / w12 (1-4), x8 / x12 (1,3,5,9), y8 / y12 (1,5) in both panels."""
     R = ROOT / "sparse_experts/olmoe3_routing"; m = lambda tag, st: _ce(R / f"runs_heldout300b_{tag}/merged_match{st}/none")
     if m("mix20sync8w4_lr4e-4", 30000) is None and m("emofix8w4_lr4e-4", 30000) is None and m("emofix12w4_lr4e-4", 30000) is None: return ""
     f = lambda v: "&ndash;" if v is None else f"{v:.3f}"; PTS = (("15.7B", 30000), ("20B", 38148), ("30B", 57221))
-    def gap(tag, hb, st):
-        a, b = m(tag, st), _ce(R / hb / f"baseline_step{st}/none"); return "&ndash;" if a is None or b is None else f"{f(a)} <small>({a - b:+.3f})</small>"
-    def tbl(hb, cols):
-        return ('<table class="num"><thead><tr><th>tokens</th><th>joint</th>' + "".join(f"<th>{h}</th>" for h, _ in cols) + "</tr></thead><tbody>"
-                + "".join(f"<tr><td>{tl}</td><td>{f(_ce(R / hb / f'baseline_step{st}/none'))}</td>" + "".join(f"<td>{gap(tag, hb, st)}</td>" for _, tag in cols) + "</tr>" for tl, st in PTS) + "</tbody></table>")
-    SETS = (("1,3,5,9", "ws1359"), ("1&ndash;4", "w4"), ("1,5", "ws15")); has = lambda tag: any(m(tag, st) is not None for _, st in PTS)
-    cols = lambda pre: tuple((f"{k} sub-models,<br>layers {lab} whole", f"{pre}{k}{t}_lr4e-4") for k in (8, 12) for lab, t in SETS if has(f"{pre}{k}{t}_lr4e-4"))
-    t1 = tbl("runs_heldout300b_mix20", cols("mix20sync") + (("12 sub-models,<br>layer 1 whole", "mix20sync12_lr4e-4"), ("8 sub-models, layer 1 whole,<br>never synced", "mix20rand8")))
-    t2 = tbl("runs_heldout300b_emo", cols("emofix") + (("8 sub-models,<br>layer 1 whole", "emorand8_lr4e-4"),))
-    what = ("Every earlier split keeps expert layer 1 whole and cuts layers 2&ndash;9 into groups. Here more layers are whole in every sub-model and only the others are cut. Three sets of whole layers: "
-            "<b>1&ndash;4</b> (the first five blocks, counting the dense block before the nine expert layers), <b>1, 3, 5, 9</b> (the same number of whole layers, spread through the stack and including the "
-            "last one) and <b>1, 5</b> (two whole layers). 8 or 12 sub-models, one fixed random partition, sub-model LR 4e-4, 10B to 30B; each sub-model reads its own "
+    HB = {"mix20": "runs_heldout300b_mix20", "emo": "runs_heldout300b_emo"}; jt = lambda mdl, st: _ce(R / HB[mdl] / f"baseline_step{st}/none")
+    def gap(tag, mdl, st, full=True):
+        a, b = (m(tag, st) if tag else None), jt(mdl, st)
+        if a is None or b is None: return "&ndash;"
+        return f"{f(a)} <small>({a - b:+.3f})</small>" if full else f"{a - b:+.3f}"
+    SETS = (("1", None), ("1, 5", "ws15"), ("1&ndash;4", "w4"), ("1, 3, 5, 9", "ws1359"))
+    COLS = (("mix20", 8, "mix20sync"), ("mix20", 12, "mix20sync"), ("emo", 8, "emofix"), ("emo", 12, "emofix"))
+    ONE = {("mix20", 8): "mix20rand8", ("mix20", 12): "mix20sync12_lr4e-4", ("emo", 8): "emorand8_lr4e-4", ("emo", 12): None}   # only layer 1 whole: the nearest existing run
+    tag_of = lambda mdl, k, pre, t: ONE[(mdl, k)] if t is None else f"{pre}{k}{t}_lr4e-4"
+    summ = ('<table class="num"><thead><tr><th>whole layers</th><th>mixed-pool EMO,<br>8 sub-models</th><th>mixed-pool EMO,<br>12 sub-models</th><th>EMO 512e,<br>8 sub-models</th><th>EMO 512e,<br>12 sub-models</th></tr></thead><tbody>'
+            + "".join(f"<tr><td>{lab}</td>" + "".join(f"<td>{gap(tag_of(mdl, k, pre, t), mdl, 57221, full=False)}{'*' if t is None and (mdl, k) == ('mix20', 8) else ''}</td>" for mdl, k, pre in COLS) + "</tr>" for lab, t in SETS)
+            + "</tbody></table>")
+    def detail(mdl, k, pre):
+        cols = [(lab, tag_of(mdl, k, pre, t)) for lab, t in SETS if tag_of(mdl, k, pre, t)]
+        return ('<table class="num"><thead><tr><th>tokens</th><th>joint</th>' + "".join(f"<th>layers {lab}<br>whole</th>" if lab != "1" else f"<th>layer 1<br>whole{'*' if (mdl, k) == ('mix20', 8) else ''}</th>" for lab, _ in cols) + "</tr></thead><tbody>"
+                + "".join(f"<tr><td>{tl}</td><td>{f(jt(mdl, st))}</td>" + "".join(f"<td>{gap(tag, mdl, st)}</td>" for _, tag in cols) + "</tr>" for tl, st in PTS) + "</tbody></table>")
+    NAME = {"mix20": "Mixed-pool EMO 512e, synced every 2B", "emo": "EMO 512e, never merged during training"}
+    details = "".join(f"<p><b>{NAME[mdl]}, {k} sub-models:</b></p>" + detail(mdl, k, pre) for mdl, k, pre in COLS)
+    what = ("The original split keeps expert layer 1 whole in every sub-model and cuts layers 2&ndash;9 into groups. This section varies which layers are whole: "
+            "<b>1</b> (the original), <b>1 and 5</b>, <b>1&ndash;4</b> (the first five blocks, counting the dense block before the nine expert layers) and <b>1, 3, 5, 9</b> (also four whole layers, "
+            "spread through the stack and including the last one). 8 or 12 sub-models, one fixed random partition of the split layers, sub-model LR 4e-4, 10B to 30B; each sub-model reads its own "
             "slice of the training stream. <b>Mixed-pool EMO 512e:</b> the sub-models are merged and cut again along the same partition every 2B tokens. <b>EMO 512e:</b> they are never merged during "
-            "training; the merges at the three points are for evaluation only. A sub-model with four whole layers holds about half of the full model's experts, against about a fifth with one whole layer.")
-    btn = explorer_button("Show these runs in the explorer", ["mix20", "emo"], ["baseline", "l8", "w8", "w12", "x8", "x12", "y8", "y12", "start"])
-    done = all(m(f"{pre}{k}{t}_lr4e-4", 57221) is not None for pre in ("mix20sync", "emofix") for k in (8, 12) for _, t in SETS)
+            "training; the merges at the three points are for evaluation only. A sub-model with four whole layers holds about half of the full model's experts, against about a fifth with one.")
+    btn = explorer_button("Show these runs in the explorer", ["mix20", "emo"], ["baseline", "l8", "y8", "y12", "w8", "w12", "x8", "x12", "start"])
+    done = all(m(f"{pre}{k}{t}_lr4e-4", 57221) is not None for _, k, pre in COLS for _, t in SETS if t)
     pending = "" if done else '<p class="note">Runs still training or awaiting evaluation show a dash.</p>'
-    return card("info", "Setup", f"<p>{what}</p>") + card("results", "Results", btn + "<p>Held-out CE of the merged model; in brackets the gap to joint training (negative = the merge is ahead).</p>"
-        "<p><b>Mixed-pool EMO 512e, synced every 2B</b> (last column: the fixed-group control, never synced):</p>" + t1 + "<p><b>EMO 512e, never merged during training:</b></p>" + t2 + pending
-        + ("<ol>" + "".join(f"<li>{t}</li>" for t in WHOLE4_TAKE) + "</ol>" if WHOLE4_TAKE else ""))
+    return card("info", "Setup", f"<p>{what}</p>") + card("results", "Results", btn
+        + "<p><b>Gap to joint training at 30B</b> (held-out CE of the merged model minus the jointly trained model; negative = the merge is ahead):</p>" + summ
+        + '<p class="note">* no synced 8-sub-model run exists with only layer 1 whole; this is the fixed-group run that is never merged during training. The EMO 512e column with layer 1 whole is its 8-sub-model control; '
+          "there is no 12-sub-model one.</p>"
+        + ("<ol>" + "".join(f"<li>{t}</li>" for t in WHOLE4_TAKE) + "</ol>" if WHOLE4_TAKE else "")
+        + "<p>All three points, held-out CE of the merged model with the gap to joint training in brackets:</p>" + details + pending)
 
 
 SYNC12_TAKE = [   # short observations, one line each, no numbers
-    "The best sub-model learning rate is unchanged with 12 sub-models; the optimum is shallow and only the pretraining learning rate is clearly worse.",
-    "The 12-sub-model merge is far behind joint training and the gap grows; at 30B it is still worse than the 10B start model.",
-    "It is also clearly behind 8 sub-models with fixed groups that are never synced, so syncing every 2B does not make up for the finer split.",
-    "Merging still pays: the merged model is well ahead of its sub-models alone."]
+    "Trained jointly, the mixed-pool model is level with EMO 512e at every point.",
+    "It splits much better: its 4-sub-model merge is ahead of joint training throughout, where EMO 512e's is level or behind, and its 8-sub-model gap is about half of EMO 512e's.",
+    "Re-drawing the expert groups often narrows the 8-sub-model gap further; for 4 sub-models it changes nothing up to 30B.",
+    "12 sub-models are too many with only layer 1 whole, even when synced every 2B: the merge is far behind joint training and no better than the 10B start model.",
+    "Re-tuning the sub-model learning rate for 12 sub-models does not change the optimum.",
+    "What does close the 12-sub-model gap is keeping more layers whole, which the next section covers."]
 
 
 def sync12_section():
-    """Box 5Q (user request 2026-11-23): mixed-pool EMO 512e, 12 random sub-models (fixed partition), merged + cut again along the same partition every 2B tokens
-    (squares_sync12.sh): sub-model LR ablation 10B -> 20B on the selection sample, then the chosen LR to 30B. Explorer lines sy12 / ssy12."""
-    R = ROOT / "sparse_experts/olmoe3_routing"; HB = R / "runs_heldout300b_mix20"; LRS = ("1e-4", "2e-4", "4e-4", "8e-4")
-    H = lambda lr, val=False: R / (f"runs_heldout300b_mix20sync12_lr{lr}" + ("_val" if val else "")); m = lambda Hd, st: _ce(Hd / f"merged_match{st}/none")
-    if not any(m(H(lr, True), 38148) is not None for lr in LRS): return ""
-    cf = ROOT / "sparse_experts/olmoe3_squares_mix20sync12_choice.txt"; best = cf.read_text().strip() if cf.exists() else None
-    f = lambda v: "&ndash;" if v is None else f"{v:.3f}"
-    lrt = ('<table class="num"><thead><tr><th>sub-model LR</th><th>selection sample, 20B</th><th>reporting sample, 20B</th><th>reporting sample, 15.7B</th></tr></thead><tbody>'
-           + "".join(f"<tr><td>{'<b>' + lr + '</b> (chosen)' if lr == best else lr}</td><td>{f(m(H(lr, True), 38148))}</td><td>{f(m(H(lr), 38148))}</td><td>{f(m(H(lr), 30000))}</td></tr>" for lr in LRS) + "</tbody></table>")
-    out = card("info", "Setup", "<p>" + (
-        "Start model: mixed-pool EMO 512e at 10B. It is cut into 12 sub-models with one fixed random partition (43 or 42 experts per layer 2&ndash;9, layer 1 whole). Every 2B tokens the 12 are "
-        "merged and cut again along the <i>same</i> partition, so a sync only averages what the sub-models share (attention, layer 1, the shared expert, embeddings); the experts stay with their "
-        "sub-model. Each sub-model reads its own twelfth of the training stream, a random twelfth of the documents. <b>Learning rate:</b> the sub-model LR ablation of the 4- and 8-sub-model "
-        "controls is repeated in this setting (10B to 20B, chosen on a separate selection sample at 20B); the chosen LR then runs to 30B. The 15.7B point is not a sync: the sub-models' "
-        "checkpoints there are merged for evaluation only.") + "</p>")
-    res = "<p>Sub-model learning rate (held-out CE of the merged model):</p>" + lrt
-    if best:
-        HW = H(best); C8 = R / "runs_heldout300b_mix20rand8"; R8 = R / "runs_heldout300b_mix20rand8_rp100m"
-        def subs(st):
-            v = [_ce(HW / f"sub{g}_match{st}/none") for g in range(12)]; return sum(v) / 12 if all(x is not None for x in v) else None
-        rows = "".join(f"<tr><td>{tl}</td><td>{f(_ce(HB / f'baseline_step{st}/none'))}</td><td>{f(m(HW, st))}</td><td>{f(subs(st))}</td><td>{f(m(C8, st))}</td><td>{f(m(R8, st))}</td></tr>" for tl, st in (("15.7B", 30000), ("20B", 38148), ("30B", 57221)))
-        res += (f"<p>The chosen LR ({best}) to 30B, held-out CE:</p>" + '<table class="num"><thead><tr><th>tokens</th><th>joint</th><th>12 sub-models, synced every 2B:<br>merged</th><th>12 sub-models alone,<br>mean</th>'
-                "<th>8 sub-models, fixed groups,<br>never synced: merged</th><th>8 sub-models, re-partitioned<br>every ~100M: merged</th></tr></thead><tbody>" + rows + "</tbody></table>")
-        if m(HW, 57221) is None: res += '<p class="note">The run to 30B is still training or being evaluated; missing cells fill in when it is scored.</p>'
-    btn = explorer_button("Show the 12-sub-model run in the explorer", ["mix20"], ["baseline", "l8", "s8", "rp100", "sy12", "ssy12", "start"])
-    return out + card("results", "Results", btn + res + ("<ol>" + "".join(f"<li>{t}</li>" for t in SYNC12_TAKE) + "</ol>" if SYNC12_TAKE else ""))
+    """Box 5Q (restructured 2026-11-30, user request): the mixed-pool model (EMO 512e with 20% random document pools) next to EMO 512e, everything done with ONLY layer 1 whole:
+    joint training, 4 / 8 fixed-group sub-models at LR 4e-4 (squares_big.sh mix20), the re-partitioned arms (squares_repartition100m.sh / _ext.sh) and the 12-sub-model run synced
+    every 2B with its LR ablation (squares_sync12.sh). The layer ablation is box 5R."""
+    R = ROOT / "sparse_experts/olmoe3_routing"; m = lambda tag, st: _ce(R / f"runs_heldout300b_{tag}/merged_match{st}/none")
+    HB = {"mix20": "runs_heldout300b_mix20", "emo": "runs_heldout300b_emo"}
+    jt = lambda mdl, st: _ce(R / HB[mdl] / ("emo_step19074/none" if (mdl, st) == ("emo", 19074) else f"baseline_step{st}/none"))
+    if jt("mix20", 57221) is None: return ""
+    f = lambda v: "&ndash;" if v is None else f"{v:.3f}"; PTS = (("15.7B", 30000), ("20B", 38148), ("30B", 57221))
+    def gap(tag, mdl, st):
+        a, b = m(tag, st), jt(mdl, st); return "&ndash;" if a is None or b is None else f"{a - b:+.3f}"
+    t_joint = ('<table class="num"><thead><tr><th>tokens</th><th>EMO 512e</th><th>mixed-pool EMO 512e</th></tr></thead><tbody>'
+               + "".join(f"<tr><td>{tl}</td><td>{f(jt('emo', st))}</td><td>{f(jt('mix20', st))}</td></tr>" for tl, st in (("10B (start)", 19074),) + PTS) + "</tbody></table>")
+    t_fixed = ('<table class="num"><thead><tr><th rowspan="2">tokens</th><th colspan="2">4 sub-models</th><th colspan="2">8 sub-models</th></tr>'
+               "<tr><th>EMO 512e</th><th>mixed-pool</th><th>EMO 512e</th><th>mixed-pool</th></tr></thead><tbody>"
+               + "".join(f"<tr><td>{tl}</td><td>{gap('emorand_lr4e-4', 'emo', st)}</td><td>{gap('mix20rand4', 'mix20', st)}</td><td>{gap('emorand8_lr4e-4', 'emo', st)}</td><td>{gap('mix20rand8', 'mix20', st)}</td></tr>" for tl, st in PTS)
+               + "</tbody></table>")
+    t_var = ('<table class="num"><thead><tr><th>tokens</th><th>4 sub-models,<br>fixed groups</th><th>4 sub-models,<br>re-partitioned every 5B</th><th>8 sub-models,<br>fixed groups</th>'
+             "<th>8 sub-models,<br>re-partitioned every ~100M</th><th>12 sub-models,<br>synced every 2B</th></tr></thead><tbody>"
+             + "".join(f"<tr><td>{tl}</td><td>{gap('mix20rand4', 'mix20', st)}</td><td>{gap('mix20rand4_rp5b', 'mix20', st) if st != 30000 else '&ndash;'}</td><td>{gap('mix20rand8', 'mix20', st)}</td>"
+                       f"<td>{gap('mix20rand8_rp100m', 'mix20', st)}</td><td>{gap('mix20sync12_lr4e-4', 'mix20', st)}</td></tr>" for tl, st in PTS) + "</tbody></table>")
+    LRS = ("1e-4", "2e-4", "4e-4", "8e-4"); cf = ROOT / "sparse_experts/olmoe3_squares_mix20sync12_choice.txt"; best = cf.read_text().strip() if cf.exists() else None
+    t_lr = ""
+    if any(m(f"mix20sync12_lr{lr}_val", 38148) is not None for lr in LRS):
+        t_lr = ("<p><b>Sub-model learning rate for 12 sub-models</b> (held-out CE of the merged model at 20B; chosen on the selection sample):</p>"
+                '<table class="num"><thead><tr><th>sub-model LR</th><th>selection sample</th><th>reporting sample</th></tr></thead><tbody>'
+                + "".join(f"<tr><td>{'<b>' + lr + '</b> (chosen)' if lr == best else lr}</td><td>{f(m(f'mix20sync12_lr{lr}_val', 38148))}</td><td>{f(m(f'mix20sync12_lr{lr}', 38148))}</td></tr>" for lr in LRS) + "</tbody></table>")
+    what = ("The mixed-pool model is the EMO 512e recipe with one change in pretraining: for 20% of the documents the expert pool is drawn at random instead of by relevance; the other 80% are "
+            "trained as in EMO. It is trained from scratch to 10B like EMO 512e. This section collects what happens when it is split into sub-models, next to EMO 512e, in the original split where "
+            "only expert layer 1 is whole and layers 2&ndash;9 are cut into random groups. All sub-models train at LR 4e-4 on a random split of the documents and are compared with the jointly "
+            "trained model of their own start model. <b>Fixed groups:</b> the sub-models are never merged during training. <b>Re-partitioned:</b> merged and cut into newly drawn groups at the "
+            "stated interval (section 14 has these runs to 61B and 130B). <b>Synced:</b> merged and cut again along the same groups.")
+    btn = explorer_button("Compare the two models in the explorer", ["emo", "mix20"], ["baseline", "l4", "l8", "rp5", "rp100", "sy12", "start"])
+    return card("info", "Setup", f"<p>{what}</p>") + card("results", "Results", btn
+        + ("<ol>" + "".join(f"<li>{t}</li>" for t in SYNC12_TAKE) + "</ol>" if SYNC12_TAKE else "")
+        + "<p><b>Joint training</b> (held-out CE):</p>" + t_joint
+        + "<p><b>Fixed-group sub-models, gap to joint training</b> (merged model minus the jointly trained model of the same start model; negative = the merge is ahead):</p>" + t_fixed
+        + "<p><b>Mixed-pool EMO 512e, every way of splitting tried with layer 1 whole</b> (gap to joint training):</p>" + t_var + t_lr)
 
 
 SHARED4_TAKE = [   # short observations, one line each, no numbers
