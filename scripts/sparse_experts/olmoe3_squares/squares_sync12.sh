@@ -23,11 +23,15 @@
 # sub-models (weights only). SYNC_MODEL=emo is the EMO 512e model (olmoe3_275m_emo_10b, relevance pools).
 #   SYNC_MODEL=emo SYNC_K=8 SYNC_WHOLE=4 bash scripts/sparse_experts/olmoe3_squares/squares_sync12.sh nosync 4e-4
 #   SYNC_MODEL=mix20 SYNC_K=12 SYNC_WHOLESET=1,3,5,9 bash scripts/sparse_experts/olmoe3_squares/squares_sync12.sh run 4e-4      (any set of whole layers)
+# To 130B (user request 2026-11-30): ... ext130 <lr> continues a finished `run` arm from its 30B merge (Adam carried) with 50 more syncs, 2B apart
+# (cycles 11..60). After 30B sub-model g reads a contiguous 1/K of the 30B -> 130B stream (57,221 + g x 190,735/K). The merge is evaluated
+# every 10B (40B, 50B, ..., 130B; reporting sample + ppl sets) and deleted once superseded; kept: the 130B merge + its sub-models.
+#   SYNC_MODEL=mix20 SYNC_K=8 SYNC_WHOLESET=1,3,5,9 bash scripts/sparse_experts/olmoe3_squares/squares_sync12.sh ext130 4e-4
 #   bash scripts/sparse_experts/olmoe3_squares/squares_sync12.sh sweep <lr> | choose | final <lr>      (idempotent; detach; commit + push first)
 set -u; cd "$(git rev-parse --show-toplevel)"; export PATH=/root/.conda/envs/emo/bin:$PATH
-MODE="${1:?sweep|choose|final|run|nosync}"; MODEL="${SYNC_MODEL:-mix20}"; LR="${2:-}"; LRS="1e-4 2e-4 4e-4 8e-4"; K="${SYNC_K:-12}"; WH="${SYNC_WHOLE:-1}"
+MODE="${1:?sweep|choose|final|run|nosync|ext130}"; MODEL="${SYNC_MODEL:-mix20}"; LR="${2:-}"; LRS="1e-4 2e-4 4e-4 8e-4"; K="${SYNC_K:-12}"; WH="${SYNC_WHOLE:-1}"
 AT=mix20sync12; SEEDB=3000; [ "$K-$WH-$MODEL" = 12-1-mix20 ] || { AT=${MODEL}sync${K}w$WH; SEEDB=3100; }; [ $MODE = nosync ] && AT=${MODEL}fix${K}w$WH
-WS="${SYNC_WHOLESET:-}"; if [ -n "$WS" ]; then AT=${MODEL}sync${K}ws${WS//,/}; [ $MODE = nosync ] && AT=${MODEL}fix${K}ws${WS//,/}; fi   # SYNC_WHOLESET=1,3,5,9: exactly these expert layers stay whole (2026-11-24; arm tags ...ws1359)
+WS="${SYNC_WHOLESET:-}"; if [ -n "$WS" ]; then AT=${MODEL}sync${K}ws${WS//,/}; [ $MODE = nosync ] && AT=${MODEL}fix${K}ws${WS//,/}; fi; true   # SYNC_WHOLESET=1,3,5,9: exactly these expert layers stay whole (2026-11-24; arm tags ...ws1359)
 # arm tag; the first run (12 sub-models, layer 1 whole) keeps its names
 S=sparse_experts; W=/weka/oe-training-default/ryanwang/EMO/sparse_experts; FULL=olmoe3_275m_emo_mix20_10b; POOLENV="OLMOE3_EMO_POOL_SELECT=mix:0.2"; [ $MODEL = emo ] && { FULL=olmoe3_275m_emo_10b; POOLENV=""; }; SAMPLE=sample_8k_300b.npz; VAL=sample_8k_300b_val.npz
 say() { echo "$(date -u +%m-%d\ %H:%M) [$AT $MODE ${LR}] $*"; }
@@ -48,7 +52,7 @@ fi
 # =========================== sweep / final: one arm ===========================
 [ -n "$LR" ] || { echo "sweep|final need an LR"; exit 1; }
 arm $LR; mkdir -p $LOG $H $HV $SQ/templates $SQ/merged; GS=$(seq 0 $((K-1)))
-NCYC=5; FIRST=1; FULLRUN=0; [ $MODE = final ] && { NCYC=10; FIRST=6; FULLRUN=1; }; [ $MODE = run ] && { NCYC=10; FULLRUN=1; }; [ $MODE = nosync ] && { NCYC=1; FULLRUN=1; }
+NCYC=5; FIRST=1; FULLRUN=0; [ $MODE = final ] && { NCYC=10; FIRST=6; FULLRUN=1; }; [ $MODE = run ] && { NCYC=10; FULLRUN=1; }; [ $MODE = ext130 ] && { NCYC=60; FIRST=11; FULLRUN=1; }; [ $MODE = nosync ] && { NCYC=1; FULLRUN=1; }
 if [ ! -f $SQ/plan.tsv ] || [ "$(awk '{ if ($1 > m) m = $1 } END { print m }' $SQ/plan.tsv)" -lt $NCYC ]; then python - <<PY || { say "ABORT: plan failed"; exit 1; }
 import shutil, os
 S, SQ, K, n = "$S", "$SQ", $K, $NCYC; rows = []
@@ -56,14 +60,18 @@ import math
 per = 38147 / K; width = math.ceil(per); b = [round(per * c / 10) for c in range(11)]   # per-sub-model steps at each sync: 2B = 3,814.7 stream steps / K
 for g in range(K):
     base = 19074 + g * width; mid = base + round((g + 1) * 10926 / K) - round(g * 10926 / K)   # 15.7B = joint step 30,000: 10,926 stream steps, split over the K sub-models
-    rows += [(c, g, 3, base + b[c - 1], base + b[c], mid if c == 3 else 0) for c in range(1, n + 1)]
+    rows += [(c, g, 3, base + b[c - 1], base + b[c], mid if c == 3 else 0) for c in range(1, min(n, 10) + 1)]
     if "$MODE" == "nosync": rows[-1] = (1, g, 3, base, base + b[10], f"{mid},{base + b[5]}")   # one run 10B -> 30B, extra checkpoints at 15.7B and 20B
+    if n > 10:   # ext130: cycles 11..60 on a contiguous 1/K of the 30B -> 130B stream (190,735 steps), 2B per cycle
+        rows = [r for r in rows if not (r[1] == g and r[0] > 10)]; per2 = 190735 / K; base2 = 57221 + g * math.ceil(per2); b2 = [round(per2 * c / 50) for c in range(51)]
+        rows += [(10 + c, g, 3, base2 + b2[c - 1], base2 + b2[c], 0) for c in range(1, 51)]
     d = f"{SQ}/templates/w3/group{g}"
     if not os.path.exists(d + "/train"):   # trainer state (stream position) of the joint 10B checkpoint + a sub-model config (the trainer rewrites config.json at every save)
         shutil.rmtree(d, ignore_errors=True); os.makedirs(d); shutil.copytree(f"{S}/$FULL/step19074/train", f"{d}/train"); shutil.copy(f"{S}/$FULL/step19074/.metadata.json", f"{d}/.metadata.json")
         shutil.copy(f"{S}/olmoe3_squares_mix20rand8_rp100m/templates/w2/group0/config.json", f"{d}/config.json")
 assert all(r[4] > r[3] for r in rows) and all(r[3] < r[5] < r[4] for r in rows if r[5] and not isinstance(r[5], str))
-open(f"{SQ}/keep.tsv", "w").write("1 match57221\n" if "$MODE" == "nosync" else "3 sync3\n5 match38148\n10 match57221\n")
+EXT = {15: 76295, 20: 95368, 25: 114442, 30: 133513, 35: 152589, 40: 171661, 45: 190737, 50: 209809, 55: 228881, 60: 247956}   # cycle -> joint-equivalent step (40B, 50B, ..., 130B)
+open(f"{SQ}/keep.tsv", "w").write("1 match57221\n" if "$MODE" == "nosync" else "3 sync3\n5 match38148\n10 match57221\n" + ("".join(f"{c} match{st}\n" for c, st in EXT.items()) if n > 10 else ""))
 open(f"{SQ}/plan.tsv.tmp", "w").write("".join("%d %d %d %d %d %s\n" % r for r in sorted(rows))); os.replace(f"{SQ}/plan.tsv.tmp", f"{SQ}/plan.tsv")
 print("plan:", n, "cycles, steps per sub-model and cycle", min(r[4] - r[3] for r in rows), "to", max(r[4] - r[3] for r in rows))
 PY
@@ -100,7 +108,7 @@ build() { local s; : > $CF
   if [ $FULLRUN = 1 ]; then [ -f $LOG/c5.cleaned ] || subs_eval 5 38148; [ -f $SQ/merged/match57221/merge_info.json ] && subs_eval 10 57221; fi; }
 evals() { local e tries u; CF=$LOG/evals_${MODE}_cur.txt
   e=$(tail -n 1 $LOG/evals_$MODE.launched 2>/dev/null | grep -o '01[A-Z0-9]\{20,\}' | head -1); if [ -n "$e" ] && ! ended $e; then return 0; fi
-  ${BUILDFN:-build}; [ -s $CF ] || return 0; tries=$(cat $LOG/evals_$MODE.launched 2>/dev/null | wc -l); [ $tries -ge 8 ] && return 0; cp $CF $LOG/evals_${MODE}_try$tries.txt
+  ${BUILDFN:-build}; [ -s $CF ] || return 0; tries=$(cat $LOG/evals_$MODE.launched 2>/dev/null | wc -l); [ $tries -ge 40 ] && return 0; cp $CF $LOG/evals_${MODE}_try$tries.txt
   u=$(python3 scripts/sparse_experts/olmoe3_beaker_cmd_cli.py --name "$AT-lr$LR-$MODE-evals-$(date +%m%d%H%M%S)" --gpus 8 -- bash scripts/sparse_experts/olmoe3_squares/eval_batch_8gpu.sh $W/$SQN/logs/evals_${MODE}_try$tries.txt 2>&1 | tail -n 1)
   say "evals ($(wc -l < $CF) commands): $u"; echo "$u" | grep -q beaker.org && echo "$u" >> $LOG/evals_$MODE.launched; }
 # ---- storage: delete what is evaluated and superseded ----
@@ -137,6 +145,26 @@ if [ $MODE = nosync ]; then BUILDFN=build_ns
   PYTHONPATH=external/OLMo-core/src python scripts/sparse_experts/olmoe3_squares/strip_optim.py $(for g in $GS; do fin_of 1 $g; done) >> $LOG/strip.log 2>&1
   for g in $GS; do d=$(fin_of 1 $g); for x in $(dirname $d)/step*; do [ "$x" = "$d" ] || rm -rf "$x"; done; done; rm -rf "${SQ:?}/cyc" "${SQ:?}/templates"
   say "merged held-out CE: 15.7B $(ce_of $H/merged_match30000), 20B $(ce_of $H/merged_match38148), 30B $(ce_of $H/merged_match57221)"; say done; exit 0
+fi
+# =========================== ext130: 30B -> 130B, the merge scored every 10B ===========================
+if [ $MODE = ext130 ]; then BUILDFN=build_ext; EXTP="15:76295 20:95368 25:114442 30:133513 35:152589 40:171661 45:190737 50:209809 55:228881 60:247956"
+  build_ext() { local p c s; : > $CF
+    for p in $EXTP; do c=${p%%:*}; s=${p##*:}; [ -f $LOG/ext_$s.done ] && continue; [ -f $SQ/merged/match$s/merge_info.json ] || continue
+      done_h $H/merged_match$s || hl $H/merged_match$s $W/$SQN/merged/match$s $SAMPLE >> $CF; [ -f $SQ/ppl_validation/merged/match$s.json ] || pl $W/$SQN/merged/match$s >> $CF
+      [ $c = 60 ] && subs_eval 60 $s; done; }
+  cleanup_ext() { local p c s g
+    for p in $EXTP; do c=${p%%:*}; s=${p##*:}; [ -f $LOG/ext_$s.done ] && continue; done_h $H/merged_match$s && [ -f $SQ/ppl_validation/merged/match$s.json ] || continue
+      if [ $c = 60 ]; then for g in $GS; do done_h $H/sub${g}_match$s || continue 2; done
+      else later_cut $c || continue; rm -rf "${SQ:?}/merged/match$s"; for g in $GS; do rm -rf "$S/${RP:?}_c${c}_g$g"; done; fi
+      touch $LOG/ext_$s.done; say "point $s ($(( (c - 10) * 2 + 30 ))B): evaluated; merged CE $(ce_of $H/merged_match$s)"; done; }
+  [ -f $SQ/merged/match57221/merge_info.json ] || [ -d $SQ/cyc ] || { say "ABORT: no 30B merge to continue from"; exit 1; }
+  while true; do workers; evals; cleanup_ext
+    [ -f $SQ/DONE ] && [ -f $LOG/ext_247956.done ] && break
+    c=$(ls $SQ/cyc 2>/dev/null | sed 's/^c//' | sort -n | tail -1); [ "${c:-0}" != "${lastc:-}" ] && { say "cycle ${c:-0} of $NCYC"; lastc=${c:-0}; }; sleep 300; done
+  for d in $H/*/none; do [ -f $d/rank0/DONE ] && [ ! -f $d/meta.json ] && python scripts/sparse_experts/olmoe3_routing/merge_routing.py $d 2>&1 | tail -1; done
+  PYTHONPATH=external/OLMo-core/src python scripts/sparse_experts/olmoe3_squares/strip_optim.py $(for g in $GS; do fin_of 60 $g; done) >> $LOG/strip.log 2>&1
+  rm -rf "${SQ:?}/cyc" "${SQ:?}/templates"; for c in 58 59; do for g in $GS; do rm -rf "$S/${RP:?}_c${c}_g$g"; done; done
+  say "merged held-out CE at 130B: $(ce_of $H/merged_match247956)"; say done; exit 0
 fi
 LAST=38148; [ $FULLRUN = 1 ] && LAST=57221
 while true; do workers; midmerge; evals; cleanup
