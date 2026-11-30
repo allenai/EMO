@@ -1233,11 +1233,16 @@ g+='<line x1="'+x0+'" x2="'+(x0+pw)+'" y1="'+(y0+ph)+'" y2="'+(y0+ph)+'" stroke=
 g+='<text x="'+(x0+pw/2)+'" y="'+(H-4)+'" font-size="11" text-anchor="middle" fill="#475569">tokens trained</text><text transform="translate(12,'+(y0+ph/2)+') rotate(-90)" font-size="11" text-anchor="middle" fill="#475569">CE</text>';
 ser.forEach(s=>{const pts=xs.map((x,i)=>s.y[i]==null?null:[X(x),Y(s.y[i])]);let d='',pen=false;pts.forEach(p=>{if(!p){if(!s.gap)pen=false;return}d+=(pen?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);pen=true});
 g+='<path d="'+d+'" fill="none" stroke="'+s.c+'" stroke-width="2"'+(s.dsh?' stroke-dasharray="5,4"':'')+'/>';if(s.k!=='start')pts.forEach(p=>{if(p)g+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.6" fill="'+s.c+'"/>'})});
-g+='<line class="vl" x1="0" x2="0" y1="'+y0+'" y2="'+(y0+ph)+'" stroke="#94a3b8" stroke-dasharray="3,3" style="display:none"/></svg>';
+g+='<circle class="hp" r="5.5" fill="none" stroke="#0f172a" stroke-width="1.6" style="display:none"/></svg>';
 const div=document.createElement('div');div.className='cx-panel';div.innerHTML='<h4>'+m.name+'</h4>'+g;panels.appendChild(div);
-const svg=div.querySelector('svg'),vl=svg.querySelector('.vl');svg.addEventListener('mousemove',e=>{const r=svg.getBoundingClientRect();const mx=(e.clientX-r.left)*(W/r.width);let best=0,bd=1e9;xs.forEach((x,i)=>{const dd=Math.abs(X(x)-mx);if(dd<bd){bd=dd;best=i}});
-vl.setAttribute('x1',X(xs[best]));vl.setAttribute('x2',X(xs[best]));vl.style.display='block';tip.style.display='block';tip.innerHTML='<b>'+m.name+' &middot; '+xs[best]+'B</b><br>'+ser.map(s=>{const v=s.y[best];return v==null?'':'<span style="color:'+s.c+'">&#9632;</span> '+s.lab+': '+v.toFixed(3)}).filter(Boolean).join('<br>');
-tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-10)+'px'});svg.addEventListener('mouseleave',()=>{tip.style.display='none';vl.style.display='none'})});}
+const svg=div.querySelector('svg'),hp=svg.querySelector('.hp');
+// hover (user request 2026-11-30): only the single nearest point, and only when the pointer is close to it; no per-x list of every line
+svg.addEventListener('mousemove',e=>{const r=svg.getBoundingClientRect();const mx=(e.clientX-r.left)*(W/r.width),my=(e.clientY-r.top)*(H/r.height);let bs=null,bi=0,bd=1e9;
+ser.forEach(s=>s.y.forEach((v,i)=>{if(v==null)return;const dx=X(xs[i])-mx,dy=Y(v)-my,dd=dx*dx+dy*dy;if(dd<bd){bd=dd;bs=s;bi=i}}));
+if(!bs||bd>18*18){tip.style.display='none';hp.style.display='none';return}
+hp.setAttribute('cx',X(xs[bi]));hp.setAttribute('cy',Y(bs.y[bi]));hp.setAttribute('stroke',bs.c);hp.style.display='block';tip.style.display='block';
+tip.innerHTML='<b>'+m.name+' &middot; '+xs[bi]+'B</b><br><span style="color:'+bs.c+'">&#9632;</span> '+bs.lab+': '+bs.y[bi].toFixed(3);
+tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-10)+'px'});svg.addEventListener('mouseleave',()=>{tip.style.display='none';hp.style.display='none'})});}
 box.querySelectorAll('input').forEach(i=>i.addEventListener('change',render));render();})();</script>"""
 
 
