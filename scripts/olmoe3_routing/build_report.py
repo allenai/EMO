@@ -1169,6 +1169,9 @@ def control_explorer_data():
                        "p": [ref_ppl if st == 19074 else (_ppl(PX / f"match{st}.json") if st in PTS_X else None) for st in steps]}
             sx = [[_ce(HX / f"sub{g}_match{st}/none") for g in range(kx)] if st in PTS_X else [None] for st in steps]
             ser[sk] = {"h": [sum(v) / kx if all(x is not None for x in v) and len(v) == kx else None for v in sx], "c": col}
+        HJ4 = R / "runs_heldout300b_mix20lr4e-4"; PJ4 = ROOT / "sparse_experts/olmoe3_squares_mix20rand8/ppl_validation/olmoe3_275m_mix20_lr4e-4_130b"   # 2026-12-01: joint control at the sub-models' LR (joint_lr4e4.sh)
+        if which == "mix20" and any(_ce(HJ4 / f"baseline_step{st}/none") is not None for st in steps):
+            ser["j4"] = {"h": [hb(C["start"]) if st == 19074 else _ce(HJ4 / f"baseline_step{st}/none") for st in steps], "p": [ref_ppl if st == 19074 else _ppl(PJ4 / f"step{st}.json") for st in steps]}
         name = C["model"] + (" (all squares at sub-model LR 4e-4)" if arms and all(a.get("lr") == "4e-4" for a in arms) else "")
         out.append({"id": which, "name": name, "toks": [round(st * 524288 / 1e9, 3) for st in steps], "series": ser})
     return out
@@ -1190,6 +1193,7 @@ EXPLORER_LINES = [  # key, label, colour, dashed, needs-ppl
     ("sy12", "merged, 12 squares, LR 4e-4, synced (merged, same partition) every 2B tokens (mixed-pool EMO only)", "#0f766e", False), ("ssy12", "squares of the 12-square synced arm alone, mean of 12 (mixed-pool EMO only)", "#0f766e", True),
     ("w8", "merged, 8 squares, layers 1-4 whole (only layers 5-9 split), LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)", "#db2777", False), ("sw8", "squares of the 8-square layers-1-4-whole arm alone, mean of 8", "#db2777", True),
     ("w12", "merged, 12 squares, layers 1-4 whole (only layers 5-9 split), LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)", "#4d7c0f", False), ("sw12", "squares of the 12-square layers-1-4-whole arm alone, mean of 12", "#4d7c0f", True),
+    ("j4", "joint training continued at LR 4e-4 from 10B: the control at the sub-models' learning rate (mixed-pool EMO only)", "#111827", False),
     ("x2", "merged, 2 squares, layers 1,3,5,9 whole, LR 4e-4, synced every 2B (mixed-pool EMO only)", "#dc2626", False), ("sx2", "squares of the 2-square layers-1,3,5,9-whole arm alone, mean of 2 (mixed-pool EMO only)", "#dc2626", True),
     ("x4", "merged, 4 squares, layers 1,3,5,9 whole, LR 4e-4, synced every 2B (mixed-pool EMO only)", "#059669", False), ("sx4", "squares of the 4-square layers-1,3,5,9-whole arm alone, mean of 4 (mixed-pool EMO only)", "#059669", True),
     *[(f"{d}{key}{k}", (f"squares of the {k}-square layers-{lab}-whole arm alone, mean of {k}" if d else f"merged, {k} squares, layers {lab} whole, LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)"), col[k], bool(d))
@@ -1736,7 +1740,8 @@ WHOLE4_TAKE = [   # short observations, one line each, no numbers
     "Mixed-pool EMO with syncing keeps its lead over joint training almost unchanged to 30B; EMO 512e without any merging loses it slowly.",
     "Continued to 130B with layers 1, 3, 5, 9 whole, the mixed-pool merges hold their lead over joint training the whole way; it does not fade.",
     "Fewer sub-models are further ahead: 2 beat 4, and 4 beat 8, at every point; the sub-models alone stay behind joint training, so the lead comes with the merge.",
-    "The sub-models train at half the joint run's learning rate, and no joint run at that rate exists, so part of the lead may be the learning rate.",
+    "Most of that lead is the learning rate: the same model continued jointly at the sub-models' learning rate is itself far ahead of the usual joint baseline.",
+    "Against that control, at the points scored so far, 4 sub-models are level, 8 and 12 are behind, and 2 are slightly ahead.",
     "The two models differ in start model and in syncing at once, so the difference between them cannot be put down to either one."]
 
 
@@ -1770,18 +1775,23 @@ def whole4_section():
             "spread through the stack and including the last one). 8 or 12 sub-models, one fixed random partition of the split layers, sub-model LR 4e-4, 10B to 30B; each sub-model reads its own "
             "slice of the training stream. <b>Mixed-pool EMO 512e:</b> the sub-models are merged and cut again along the same partition every 2B tokens. <b>EMO 512e:</b> they are never merged during "
             "training; the merges at the three points are for evaluation only. A sub-model with four whole layers holds about half of the full model's experts, against about a fifth with one.")
-    btn = explorer_button("Show these runs in the explorer", ["mix20", "emo"], ["baseline", "l8", "y8", "y12", "w8", "w12", "x8", "x12", "start"])
+    btn = explorer_button("Show these runs in the explorer", ["mix20", "emo"], ["baseline", "j4", "x2", "x4", "x8", "x12", "w8", "w12", "y8", "y12", "start"])
     # layers 1,3,5,9 whole, mixed-pool, synced every 2B, continued to 130B (8 sub-models) and a 4-sub-model run (user request 2026-11-30); rows appear as they are scored
     LONG = (("15.7B", 30000), ("20B", 38148), ("30B", 57221), ("40B", 76295), ("50B", 95368), ("60B", 114442), ("70B", 133513), ("80B", 152589), ("90B", 171661), ("100B", 190737), ("110B", 209809), ("120B", 228881), ("130B", 247956))
-    TK = {k: f"mix20sync{k}ws1359_lr4e-4" for k in (2, 4, 8)}; long = ""
-    if any(m(t, 30000) is not None or m(t, 76295) is not None for t in TK.values()):
-        cell = lambda t, st: gap(t, "mix20", st) if jt("mix20", st) is not None and m(t, st) is not None else f(m(t, st))
-        rows = "".join(f"<tr><td>{tl}</td><td>{f(jt('mix20', st))}</td>" + "".join(f"<td>{cell(TK[k], st)}</td>" for k in (2, 4, 8)) + "</tr>" for tl, st in LONG if any(m(t, st) is not None for t in TK.values()))
-        fin = all(m(t, 247956) is not None for t in TK.values())
-        long = ("<p><b>Longer and fewer: mixed-pool EMO 512e, layers 1, 3, 5, 9 whole, synced every 2B, to 130B</b> (held-out CE of the merged model, gap to joint training in brackets where a joint "
-                "checkpoint exists at that point; for reference joint training is at 2.332 at 61B):</p>"
-                '<table class="num"><thead><tr><th>tokens</th><th>joint</th><th>2 sub-models</th><th>4 sub-models</th><th>8 sub-models</th></tr></thead><tbody>' + rows + "</tbody></table>"
-                + ("" if fin else '<p class="note">Runs still training towards 130B show a dash; rows and cells are filled in as they are scored.</p>'))
+    TK = {k: f"mix20sync{k}ws1359_lr4e-4" for k in (2, 4, 8, 12)}; long = ""; j4 = lambda st: _ce(R / f"runs_heldout300b_mix20lr4e-4/baseline_step{st}/none")
+    if any(m(TK[k], 30000) is not None or m(TK[k], 76295) is not None for k in (2, 4, 8)):
+        rows = "".join(f"<tr><td>{tl}</td><td>{f(jt('mix20', st))}</td><td>{f(j4(st))}</td>" + "".join(f"<td>{f(m(TK[k], st))}</td>" for k in (2, 4, 8)) + "</tr>" for tl, st in LONG if any(m(TK[k], st) is not None for k in (2, 4, 8)))
+        fin = all(m(TK[k], 247956) is not None for k in (2, 4, 8)) and j4(247956) is not None
+        long = ("<p><b>Longer and fewer, with a joint control at the same learning rate: mixed-pool EMO 512e, layers 1, 3, 5, 9 whole, synced every 2B, to 130B</b> (held-out CE). "
+                "<i>Joint at 4e-4</i> is the same 10B checkpoint continued as one model at the sub-models' learning rate, with no split and no sync; the usual joint baseline stays at 8e-4.</p>"
+                '<table class="num"><thead><tr><th>tokens</th><th>joint at 8e-4</th><th>joint at 4e-4</th><th>2 sub-models</th><th>4 sub-models</th><th>8 sub-models</th></tr></thead><tbody>' + rows + "</tbody></table>")
+        crow = [(tl, st) for tl, st in LONG if j4(st) is not None and any(m(t, st) is not None for t in TK.values())]
+        if crow:
+            dg = lambda t, st: "&ndash;" if m(t, st) is None else f"{m(t, st) - j4(st):+.3f}"
+            long += ("<p><b>Gap to joint training at the same learning rate</b> (merged model minus joint at 4e-4; negative = the merge is ahead):</p>"
+                     '<table class="num"><thead><tr><th>tokens</th><th>2 sub-models</th><th>4 sub-models</th><th>8 sub-models</th><th>12 sub-models</th></tr></thead><tbody>'
+                     + "".join(f"<tr><td>{tl}</td>" + "".join(f"<td>{dg(TK[k], st)}</td>" for k in (2, 4, 8, 12)) + "</tr>" for tl, st in crow) + "</tbody></table>")
+        long += "" if fin else '<p class="note">The joint control at 4e-4 and the 2-sub-model run are still training towards 130B; dashes and missing rows fill in as points are scored.</p>'
     done = all(m(f"{pre}{k}{t}_lr4e-4", 57221) is not None for _, k, pre in COLS for _, t in SETS if t)
     pending = "" if done else '<p class="note">Runs still training or awaiting evaluation show a dash.</p>'
     return card("info", "Setup", f"<p>{what}</p>") + card("results", "Results", btn
