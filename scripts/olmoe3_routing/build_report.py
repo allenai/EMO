@@ -1734,6 +1734,8 @@ WHOLE4_TAKE = [   # short observations, one line each, no numbers
     "With layers 1, 3, 5, 9 whole the 8-sub-model merge is ahead of joint training at every point for both models, and the 12-sub-model merge is ahead or level.",
     "Two whole layers (1 and 5) are not enough: every run ends behind joint training, the 12-sub-model ones clearly.",
     "Mixed-pool EMO with syncing keeps its lead over joint training almost unchanged to 30B; EMO 512e without any merging loses it slowly.",
+    "Continued to 130B with layers 1, 3, 5, 9 whole, the mixed-pool merges hold their lead over joint training the whole way; it does not fade.",
+    "Fewer sub-models are further ahead: 2 beat 4, and 4 beat 8, at every point; the sub-models alone stay behind joint training, so the lead comes with the merge.",
     "The sub-models train at half the joint run's learning rate, and no joint run at that rate exists, so part of the lead may be the learning rate.",
     "The two models differ in start model and in syncing at once, so the difference between them cannot be put down to either one."]
 
