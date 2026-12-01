@@ -458,6 +458,7 @@ RANDOM_CONTROL = {  # random expert groups + random document split; arms = (sub-
 W3_STEPS = (66481, 116479, 166478, 216477, 247956)
 RP5B_STEPS = (28611, 38148, 47685, 57221, 66757, 76293, 85833, 95369, 104905, 114441, 116479,
               123977, 133513, 143053, 152589, 162125, 171661, 181197, 190737, 200273, 209809, 219345, 228881, 238421, 247956)   # 65B ... 130B: the 130B extension (2026-11-20)
+SYNC130_STEPS = (76295, 95368, 114442, 133513, 152589, 171661, 190737, 209809, 228881, 247956)   # 40B, 50B, ..., 130B: every fifth sync of the layers-1,3,5,9 runs continued to 130B (2026-11-30)
 MIX20_JOINT_STEPS = (66481, 116479, 133513, 152589, 166478, 171661, 190737, 209809, 216477, 228881, 247956)   # joint points beyond 30B: 34.9B / 61B, then 87B / 113B / 130B and the 5B arm's cycle ends at 70 / 80 / ... / 120B   # cycle ends of the 4-square re-partition-every-5B arm (mixed-pool EMO 512e), in joint-equivalent steps
 EMORAND_TAKE = ("Same picture as the standard model with a smaller gap: 0.03 at 20B, 0.08 at 130B (2.373 vs 2.295). Eight squares cost about "
                 "twice as much (gap 0.10 at 20B, 0.15 at 130B: 2.442 vs 2.295) and, unlike the standard model's, the eight-square merge stays ahead of "
@@ -1096,7 +1097,7 @@ def control_explorer_data():
         rp_pts = {end: c for c, end in enumerate(RP_ENDS[1:], 1) if which == "emo" and _ce(RPH / f"merged_c{c}/none") is not None}
         steps = sorted(set(steps) | set(rp_pts))
         if which == "mix20":   # 2026-11-17: 61B extensions (squares_repartition_ext.sh): joint 34.9B / 61B, the ~100M arm continued, the 4-square arm re-partitioned every 5B (a point per cycle end)
-            steps = sorted(set(steps) | {st for st in MIX20_JOINT_STEPS if hb(f"baseline_step{st}") is not None} | {st for st in RP5B_STEPS if _ce(R / f"runs_heldout300b_mix20rand4_rp5b/merged_match{st}/none") is not None})
+            steps = sorted(set(steps) | {st for st in MIX20_JOINT_STEPS if hb(f"baseline_step{st}") is not None} | {st for st in SYNC130_STEPS if any(_ce(R / f"runs_heldout300b_mix20sync{k}ws1359_lr4e-4/merged_match{st}/none") is not None for k in (4, 8))} | {st for st in RP5B_STEPS if _ce(R / f"runs_heldout300b_mix20rand4_rp5b/merged_match{st}/none") is not None})
         ref_ppl = _ppl(ROOT / f"claude_outputs/debug_validation/ppl_validation/{C['start_ppl']}/step19074.json")
         def bppl(st):
             if st == 19074: return ref_ppl
@@ -1158,7 +1159,8 @@ def control_explorer_data():
                                                  ("mix20", "mix20sync8w4_lr4e-4", "w8", "sw8", "#db2777", 8, (30000, 38148, 57221)), ("mix20", "mix20sync12w4_lr4e-4", "w12", "sw12", "#4d7c0f", 12, (30000, 38148, 57221)),
                                                  ("emo", "emofix8w4_lr4e-4", "w8", "sw8", "#db2777", 8, (30000, 38148, 57221)), ("emo", "emofix12w4_lr4e-4", "w12", "sw12", "#4d7c0f", 12, (30000, 38148, 57221)),
                                                  # 2026-11-24: other sets of whole layers ({1,3,5,9} and {1,5}; launch_wholeset.sh)
-                                                 *[(mdl, f"{pre}{k}ws{ws}_lr4e-4", f"{key}{k}", f"s{key}{k}", col[k], k, (30000, 38148, 57221)) for mdl, pre in (("mix20", "mix20sync"), ("emo", "emofix"))
+                                                 ("mix20", "mix20sync4ws1359_lr4e-4", "x4", "sx4", "#059669", 4, (30000, 38148, 57221) + SYNC130_STEPS),
+                                                 *[(mdl, f"{pre}{k}ws{ws}_lr4e-4", f"{key}{k}", f"s{key}{k}", col[k], k, (30000, 38148, 57221) + (SYNC130_STEPS if (mdl, ws, k) == ("mix20", "1359", 8) else ())) for mdl, pre in (("mix20", "mix20sync"), ("emo", "emofix"))
                                                    for ws, key, col in (("1359", "x", {8: "#7c3aed", 12: "#0891b2"}), ("15", "y", {8: "#b45309", 12: "#475569"})) for k in (8, 12)]):   # 2026-11-23: 12 sub-models, sync every 2B (squares_sync12.sh)
             HX = R / f"runs_heldout300b_{tag}"; PX = ROOT / f"sparse_experts/olmoe3_squares_{tag}/ppl_validation/merged"
             if which != model or not any(_ce(HX / f"merged_match{st}/none") is not None for st in PTS_X): continue
@@ -1187,6 +1189,7 @@ EXPLORER_LINES = [  # key, label, colour, dashed, needs-ppl
     ("sy12", "merged, 12 squares, LR 4e-4, synced (merged, same partition) every 2B tokens (mixed-pool EMO only)", "#0f766e", False), ("ssy12", "squares of the 12-square synced arm alone, mean of 12 (mixed-pool EMO only)", "#0f766e", True),
     ("w8", "merged, 8 squares, layers 1-4 whole (only layers 5-9 split), LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)", "#db2777", False), ("sw8", "squares of the 8-square layers-1-4-whole arm alone, mean of 8", "#db2777", True),
     ("w12", "merged, 12 squares, layers 1-4 whole (only layers 5-9 split), LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)", "#4d7c0f", False), ("sw12", "squares of the 12-square layers-1-4-whole arm alone, mean of 12", "#4d7c0f", True),
+    ("x4", "merged, 4 squares, layers 1,3,5,9 whole, LR 4e-4, synced every 2B (mixed-pool EMO only)", "#059669", False), ("sx4", "squares of the 4-square layers-1,3,5,9-whole arm alone, mean of 4 (mixed-pool EMO only)", "#059669", True),
     *[(f"{d}{key}{k}", (f"squares of the {k}-square layers-{lab}-whole arm alone, mean of {k}" if d else f"merged, {k} squares, layers {lab} whole, LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)"), col[k], bool(d))
       for key, lab, col in (("x", "1,3,5,9", {8: "#7c3aed", 12: "#0891b2"}), ("y", "1,5", {8: "#b45309", 12: "#475569"})) for k in (8, 12) for d in ("", "s")],
     ("rm", "re-merged + re-partitioned at 61B (std only)", "#7c3aed", False), ("rs", "squares after re-partition, mean of 4 (std only)", "#7c3aed", True),
@@ -1764,6 +1767,17 @@ def whole4_section():
             "slice of the training stream. <b>Mixed-pool EMO 512e:</b> the sub-models are merged and cut again along the same partition every 2B tokens. <b>EMO 512e:</b> they are never merged during "
             "training; the merges at the three points are for evaluation only. A sub-model with four whole layers holds about half of the full model's experts, against about a fifth with one.")
     btn = explorer_button("Show these runs in the explorer", ["mix20", "emo"], ["baseline", "l8", "y8", "y12", "w8", "w12", "x8", "x12", "start"])
+    # layers 1,3,5,9 whole, mixed-pool, synced every 2B, continued to 130B (8 sub-models) and a 4-sub-model run (user request 2026-11-30); rows appear as they are scored
+    LONG = (("15.7B", 30000), ("20B", 38148), ("30B", 57221), ("40B", 76295), ("50B", 95368), ("60B", 114442), ("70B", 133513), ("80B", 152589), ("90B", 171661), ("100B", 190737), ("110B", 209809), ("120B", 228881), ("130B", 247956))
+    t4, t8 = "mix20sync4ws1359_lr4e-4", "mix20sync8ws1359_lr4e-4"; long = ""
+    if m(t4, 30000) is not None or m(t8, 76295) is not None:
+        rows = "".join(f"<tr><td>{tl}</td><td>{f(jt('mix20', st))}</td><td>{gap(t4, 'mix20', st) if jt('mix20', st) is not None else f(m(t4, st))}</td><td>{gap(t8, 'mix20', st) if jt('mix20', st) is not None else f(m(t8, st))}</td></tr>"
+                       for tl, st in LONG if m(t4, st) is not None or m(t8, st) is not None)
+        fin = m(t4, 247956) is not None and m(t8, 247956) is not None
+        long = ("<p><b>Longer and fewer: mixed-pool EMO 512e, layers 1, 3, 5, 9 whole, synced every 2B, to 130B</b> (held-out CE of the merged model, gap to joint training in brackets where a joint "
+                "checkpoint exists at that point; for reference joint training is at 2.332 at 61B):</p>"
+                '<table class="num"><thead><tr><th>tokens</th><th>joint</th><th>4 sub-models</th><th>8 sub-models</th></tr></thead><tbody>' + rows + "</tbody></table>"
+                + ("" if fin else '<p class="note">Both runs are still training towards 130B; rows are added as they are scored.</p>'))
     done = all(m(f"{pre}{k}{t}_lr4e-4", 57221) is not None for _, k, pre in COLS for _, t in SETS if t)
     pending = "" if done else '<p class="note">Runs still training or awaiting evaluation show a dash.</p>'
     return card("info", "Setup", f"<p>{what}</p>") + card("results", "Results", btn
@@ -1771,7 +1785,7 @@ def whole4_section():
         + '<p class="note">* no synced 8-sub-model run exists with only layer 1 whole; this is the fixed-group run that is never merged during training. The EMO 512e column with layer 1 whole is its 8-sub-model control; '
           "there is no 12-sub-model one.</p>"
         + ("<ol>" + "".join(f"<li>{t}</li>" for t in WHOLE4_TAKE) + "</ol>" if WHOLE4_TAKE else "")
-        + "<p>All three points, held-out CE of the merged model with the gap to joint training in brackets:</p>" + details + pending)
+        + long + "<p>All three points, held-out CE of the merged model with the gap to joint training in brackets:</p>" + details + pending)
 
 
 SYNC12_TAKE = [   # short observations, one line each, no numbers
