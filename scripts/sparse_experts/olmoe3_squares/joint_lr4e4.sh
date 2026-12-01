@@ -33,7 +33,10 @@ PY
   r=$(beaker experiment create $SP/joint4e4_spec.json --name "$RUN-train-$(date +%m%d%H%M%S)" --workspace ai2/flex2 2>&1 | sed 's/\x1b\[[0-9;]*m//g'); id=$(echo "$r" | grep -oE '01[A-Z0-9]{24}' | head -1)
   [ -n "$id" ] && { echo "beaker.org/ex/$id" >> $URLF; say "submitted beaker.org/ex/$id (launch $(wc -l < $URLF); latest checkpoint $(ls $S/$RUN 2>/dev/null | grep -E '^step[0-9]+$' | sed 's/step//' | sort -n | tail -1))"; } || { say "SUBMIT FAILED: $(echo "$r" | tail -n 1 | cut -c1-200)"; return 1; }; }
 keep_alive() { [ -f $S/$RUN/step$FINAL/train/rank0.pt ] && return 0; local e; e=$(tail -n 1 $URLF 2>/dev/null | grep -o '01[A-Z0-9]\{20,\}')
-  if [ -z "$e" ] || ended $e; then [ "$(cat $URLF 2>/dev/null | wc -l)" -ge 15 ] && { say "ABORT: 15 launches"; exit 1; }; rm -rf $S/$RUN/*-tmp 2>/dev/null; submit; fi; }
+  if [ -z "$e" ] || ended $e; then [ "$(cat $URLF 2>/dev/null | wc -l)" -ge 15 ] && { say "ABORT: 15 launches"; exit 1; }
+    # 2026-12-01: the shared filesystem filled up and the job died on a checkpoint write (ENOSPC): do not burn launches while it is full
+    if [ "$(df --output=avail -BG /root | tail -n 1 | tr -dc 0-9)" -lt 500 ]; then [ "${fullsaid:-}" = 1 ] || say "less than 500 GB free on the shared filesystem: not re-submitting until space returns"; fullsaid=1; return 0; fi; fullsaid=0
+    rm -rf $S/$RUN/*-tmp 2>/dev/null; submit; fi; }
 have() { [ -s "$H/$1/none/meta.json" ] || [ -f "$H/$1/none/rank0/DONE" ]; }
 evals() { local e st tries u; CF=$LOG/evals_joint4e4_cur.txt
   e=$(tail -n 1 $LOG/evals_joint4e4.launched 2>/dev/null | grep -o '01[A-Z0-9]\{20,\}' | head -1); if [ -n "$e" ] && ! ended $e; then return 0; fi
