@@ -1154,7 +1154,7 @@ def control_explorer_data():
         # 2026-11-16: k-means expert groups (EMO 512e, 10B -> 20B; squares_kmeans.sh) and re-partition every ~100M tokens (mixed-pool EMO 512e, 10B -> 30B; squares_repartition100m.sh)
         for model, tag, mk, sk, col, kx, PTS_X in (("emo", "emokm8", "km8", "skm8", "#be185d", 8, (30000, 38148, 57221)), ("mix20", "mix20rand8_rp100m", "rp100", "srp100", "#be123c", 8, (30000, 38148, 57221, 66481, 116479)),
                                                  ("mix20", "mix20rand4_rp5b", "rp5", "srp5", "#7c3aed", 4, RP5B_STEPS),
-                                                 ("mix20", "mix20sync12_lr4e-4", "sy12", "ssy12", "#0f766e", 12, (30000, 38148, 57221)),
+                                                 ("mix20", "mix20sync12_lr4e-4", "sync12", "ssync12", "#0f766e", 12, (30000, 38148, 57221)),
                                                  # 2026-11-23: expert layers 1-4 whole, only layers 5-9 split (squares_sync12.sh run / nosync)
                                                  ("mix20", "mix20sync8w4_lr4e-4", "w8", "sw8", "#db2777", 8, (30000, 38148, 57221)), ("mix20", "mix20sync12w4_lr4e-4", "w12", "sw12", "#4d7c0f", 12, (30000, 38148, 57221)),
                                                  ("emo", "emofix8w4_lr4e-4", "w8", "sw8", "#db2777", 8, (30000, 38148, 57221)), ("emo", "emofix12w4_lr4e-4", "w12", "sw12", "#4d7c0f", 12, (30000, 38148, 57221)),
@@ -1190,7 +1190,7 @@ EXPLORER_LINES = [  # key, label, colour, dashed, needs-ppl
 ("km8", "merged, 8 squares of k-means expert groups (unequal sizes), LR 4e-4 (EMO 512e only)", "#be185d", False), ("skm8", "k-means squares alone, mean of 8 (EMO 512e only)", "#be185d", True),
     ("rp100", "merged, 8 squares, LR 4e-4, re-merged + re-partitioned every ~100M tokens (mixed-pool EMO only)", "#be123c", False), ("srp100", "squares of the ~100M re-partition arm alone, mean of 8 (mixed-pool EMO only)", "#be123c", True),
     ("rp5", "merged, 4 squares, LR 4e-4, re-merged + re-partitioned every 5B tokens (mixed-pool EMO only)", "#7c3aed", False), ("srp5", "squares of the 5B re-partition arm alone, mean of 4 (mixed-pool EMO only)", "#7c3aed", True),
-    ("sy12", "merged, 12 squares, LR 4e-4, synced (merged, same partition) every 2B tokens (mixed-pool EMO only)", "#0f766e", False), ("ssy12", "squares of the 12-square synced arm alone, mean of 12 (mixed-pool EMO only)", "#0f766e", True),
+    ("sync12", "merged, 12 squares, LR 4e-4, synced (merged, same partition) every 2B tokens (mixed-pool EMO only)", "#0f766e", False), ("ssync12", "squares of the 12-square synced arm alone, mean of 12 (mixed-pool EMO only)", "#0f766e", True),
     ("w8", "merged, 8 squares, layers 1-4 whole (only layers 5-9 split), LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)", "#db2777", False), ("sw8", "squares of the 8-square layers-1-4-whole arm alone, mean of 8", "#db2777", True),
     ("w12", "merged, 12 squares, layers 1-4 whole (only layers 5-9 split), LR 4e-4: synced every 2B (mixed-pool EMO) / never merged (EMO 512e)", "#4d7c0f", False), ("sw12", "squares of the 12-square layers-1-4-whole arm alone, mean of 12", "#4d7c0f", True),
     ("j4", "joint training continued at LR 4e-4 from 10B: the control at the sub-models' learning rate (mixed-pool EMO only)", "#111827", False),
@@ -1200,6 +1200,7 @@ EXPLORER_LINES = [  # key, label, colour, dashed, needs-ppl
       for key, lab, col in (("x", "1,3,5,9", {8: "#7c3aed", 12: "#0891b2"}), ("y", "1,5", {8: "#b45309", 12: "#475569"})) for k in (8, 12) for d in ("", "s")],
     ("rm", "re-merged + re-partitioned at 61B (std only)", "#7c3aed", False), ("rs", "squares after re-partition, mean of 4 (std only)", "#7c3aed", True),
     ("start", "start model (10B)", "#64748b", True)]
+assert len({l[0] for l in EXPLORER_LINES}) == len(EXPLORER_LINES), "duplicate explorer line key"
 EXPLORER_DEFAULT = ["baseline", "m4", "m8", "l4", "l8", "s4", "s8", "start"]
 
 
@@ -1843,7 +1844,7 @@ def sync12_section():
             "only expert layer 1 is whole and layers 2&ndash;9 are cut into random groups. All sub-models train at LR 4e-4 on a random split of the documents and are compared with the jointly "
             "trained model of their own start model. <b>Fixed groups:</b> the sub-models are never merged during training. <b>Re-partitioned:</b> merged and cut into newly drawn groups at the "
             "stated interval (section 14 has these runs to 61B and 130B). <b>Synced:</b> merged and cut again along the same groups.")
-    btn = explorer_button("Compare the two models in the explorer", ["emo", "mix20"], ["baseline", "l4", "l8", "rp5", "rp100", "sy12", "start"])
+    btn = explorer_button("Compare the two models in the explorer", ["emo", "mix20"], ["baseline", "l4", "l8", "rp5", "rp100", "sync12", "start"])
     return card("info", "Setup", f"<p>{what}</p>") + card("results", "Results", btn
         + ("<ol>" + "".join(f"<li>{t}</li>" for t in SYNC12_TAKE) + "</ol>" if SYNC12_TAKE else "")
         + "<p><b>Joint training</b> (held-out CE):</p>" + t_joint
