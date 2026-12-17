@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """LR x training-length sweep of the paper-ready 275M standard MoE 512e (tiny275m.py): what LR should a 130B run use?
 
-  4 trunks   constant LR {3e-4, 6e-4, 1.2e-3, 2.4e-3} from scratch to step 54,932 (28.8B tokens), checkpoints at the branch steps
-  16 decays  from each trunk, 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (the decay is the last 10% of that length), scored at the end
+  trunks   constant LR {3e-4, 6e-4, 1.2e-3, 2.4e-3} from scratch to step 54,932 (28.8B tokens), checkpoints at the branch steps; 4.8e-3 to 7.2B only
+  decays   from each trunk, 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (the decay is the last 10% of that length), scored at the end
 Launch config (hardcoded below) and state live here, so one command is the whole sweep. It is idempotent: it submits what can run, re-submits what
 ended early (runs resume from their own folder, on any node count), and prints the score of everything finished. Progress is read from the job logs
 (no weka mount needed); which jobs belong to a run is kept in claude_outputs/paper_ready/lr_sweep.json. Commit and push before submitting.
@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / "claude_outputs/paper_ready/lr_sweep.json"
 W = "/weka/oe-training-default/ryanwang/EMO/paper_ready"; SAVE = f"{W}/lr_sweep"
 BATCH = 64 * 8192
-LRS = ["3e-4", "6e-4", "1.2e-3", "2.4e-3"]
+LRS = ["3e-4", "6e-4", "1.2e-3", "2.4e-3", "4.8e-3"]
+LENGTHS = {lr: (4, 8, 16, 32) for lr in LRS} | {"4.8e-3": (4, 8)}                # 4.8e-3 added 2026-12-17: at 4B the best of the first four was the highest, 2.4e-3
 HORIZONS = {h: -(-h * 10**9 // BATCH) for h in (4, 8, 16, 32)}                    # total steps
 DECAY = {h: round(s / 10) for h, s in HORIZONS.items()}                          # last 10%
 BRANCH = {h: s - DECAY[h] for h, s in HORIZONS.items()}                          # 6867, 13733, 27466, 54932
@@ -31,9 +32,10 @@ MAX_LAUNCHES = 12
 
 def runs():
     for lr in LRS:
-        yield f"trunk_lr{lr}", "trunk", {"OLMOE3_LR": lr, "OLMOE3_STEPS": BRANCH[32], "OLMOE3_FIXED_STEPS": ",".join(map(str, BRANCH.values()))}, None
+        b = [BRANCH[h] for h in LENGTHS[lr]]
+        yield f"trunk_lr{lr}", "trunk", {"OLMOE3_LR": lr, "OLMOE3_STEPS": b[-1], "OLMOE3_FIXED_STEPS": ",".join(map(str, b))}, None
     for h in HORIZONS:
-        for lr in LRS:
+        for lr in [x for x in LRS if h in LENGTHS[x]]:
             yield f"decay_lr{lr}_{h}b", "decay", {"OLMOE3_LR": lr, "OLMOE3_STEPS": HORIZONS[h], "OLMOE3_DECAY_STEPS": DECAY[h], "OLMOE3_KEEP_FINAL": 0,
                 "OLMOE3_LOAD_PATH": f"{SAVE}/trunk_lr{lr}/step{BRANCH[h]}"}, (f"trunk_lr{lr}", BRANCH[h])
 
@@ -82,7 +84,7 @@ def main():
         ce = {n: {k: v for x in L for k, v in x.get("ce", {}).items()} for n, L in S.items()}; pick = lambda d: {k: d[k] for k in ("step", "val", "report")} if d else None
         f = Path(__file__).parent / "results/lr_sweep.json"; f.parent.mkdir(exist_ok=True); old = json.loads(f.read_text()) if f.exists() else {}
         f.write_text(json.dumps({"lrs": LRS, "horizons": {str(h): n for h, n in HORIZONS.items()}, "decay": {str(h): {lr: {"start": pick(ce.get(f"trunk_lr{lr}", {}).get(str(BRANCH[h]))),
-                     "resumed": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(BRANCH[h]))), "end": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(HORIZONS[h])))} for lr in LRS} for h in HORIZONS},
+                     "resumed": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(BRANCH[h]))), "end": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(HORIZONS[h])))} for lr in LRS if h in LENGTHS[lr]} for h in HORIZONS},
                      "jobs": {n: [x["id"] for x in L] for n, L in S.items()}, "takes": old.get("takes", [])}, indent=1)); print(f"wrote {f}"); return
     for name, kind, env, dep in R:
         L = S.setdefault(name, []); last = int(env["OLMOE3_STEPS"]); ce = {k: v for x in L for k, v in x.get("ce", {}).items()}

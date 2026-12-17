@@ -33,7 +33,7 @@ def analyse(R, split="val"):
     H = R["horizons"]; out = {"len": {}}
     for h, steps in H.items():
         pts = [(float(lr), R["decay"][h][lr]["end"][split]) for lr in R["lrs"] if R["decay"][h].get(lr, {}).get("end")]
-        if len(pts) == len(R["lrs"]): out["len"][h] = {"pts": pts, "best": vertex(pts), "tok": steps * 524288 / 1e9}
+        if len(pts) == len(R["decay"][h]): out["len"][h] = {"pts": pts, "best": vertex(pts), "tok": steps * 524288 / 1e9}
     ok = [(v["tok"], v["best"][0]) for v in out["len"].values() if v["best"][2]]
     if len(ok) >= 3:
         s, f = line(ok); out["slope"], out["pred"], out["ok"], out["f"] = s, f(TARGET), ok, f
@@ -53,14 +53,14 @@ def section(card, table, line_chart, chart_css=""):
         ["token embeddings", "weight-decayed by mistake", "no weight decay"], ["KDA decay parameters", "rounded to bf16", "FP32"],
         ["load balancing", "per sequence (standard MoE)", "global: 524,288 tokens over all GPUs"], ["end of training", "constant LR, scored undecayed", "last 10% of training decays linearly to 0"],
         ["data, batch, optimizer", "Dolma 3.5 14T, 64 &times; 8,192 tokens, AdamW", "the same, in the same order"]])))
-    n = sum(1 for h in R["horizons"] for l in R["lrs"] if R["decay"][h].get(l, {}).get("end")); tot = len(R["horizons"]) * len(R["lrs"])
+    n = sum(1 for h in R["horizons"] for l in R["lrs"] if R["decay"][h].get(l, {}).get("end")); tot = sum(len(d) for d in R["decay"].values())
     body = ("<p><b>Question:</b> which constant LR gives the best model after its decay, how does that LR move with training length, and is the trend clean enough to read off the LR of a 130B run "
-            "without sweeping at 130B?</p><p>Standard MoE 512e. Four constant-LR trunks; from each, a 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (so every length is a complete run of its own: "
-            "the decay is the last 10% of that length). Scored by mean CE on 8,000 held-out 8,192-token instances used only for tuning; a disjoint set of the same size is kept for reporting.</p>")
+            "without sweeping at 130B?</p><p>Standard MoE 512e. One constant-LR trunk per LR; from each, a 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (4.8e-3: 4B and 8B only). Every length is a complete run of its own: "
+            "the decay is the last 10% of that length. Scored by mean CE on 8,000 held-out 8,192-token instances used only for tuning; a disjoint set of the same size is kept for reporting.</p>")
     if n < tot: body += f"<p><b>In progress: {n} of {tot} decayed runs are finished.</b></p>"
     if A["len"]:
         xs = [math.log2(float(l)) for l in R["lrs"]]; S = []
-        for h, v in A["len"].items(): S.append({"name": f"{h}B tokens", "y": [round(1000 * (c - v["best"][1]), 2) for _, c in v["pts"]], "color": SHADES[h]})
+        for h, v in A["len"].items(): S.append({"name": f"{h}B tokens", "y": [round(1000 * (dict(v["pts"])[float(l)] - v["best"][1]), 2) if float(l) in dict(v["pts"]) else None for l in R["lrs"]], "color": SHADES[h]})
         body += line_chart(xs, S, title="Cost of missing the best LR, after decay", y_label="CE above the best LR (0.001 nats)", x_label="constant LR before the decay (log scale)", xlabels=R["lrs"], W=620, H=340, yfmt="{:.0f}")
     if "slope" in A:
         toks = [v["tok"] for v in A["len"].values()] + [TARGET]; best = {t: l for t, l in A["ok"]}

@@ -3,7 +3,8 @@
   "3e-4",
   "6e-4",
   "1.2e-3",
-  "2.4e-3"
+  "2.4e-3",
+  "4.8e-3"
  ],
  "horizons": {
   "4": 7630,
@@ -41,6 +42,69 @@
      "val": 2.690271517688153,
      "report": 2.6383442030682605
     },
+    "end": {
+     "step": 7630,
+     "val": 2.5720421836333376,
+     "report": 2.5200600565347124
+    }
+   },
+   "1.2e-3": {
+    "start": {
+     "step": 6867,
+     "val": 2.6863409709179913,
+     "report": 2.634246886904559
+    },
+    "resumed": {
+     "step": 6867,
+     "val": 2.686340999939392,
+     "report": 2.634246886904559
+    },
+    "end": {
+     "step": 7630,
+     "val": 2.54646570390646,
+     "report": 2.4943132591935546
+    }
+   },
+   "2.4e-3": {
+    "start": {
+     "step": 6867,
+     "val": 2.697283312727353,
+     "report": 2.645346172203459
+    },
+    "resumed": {
+     "step": 6867,
+     "val": 2.697283925583736,
+     "report": 2.64534428831176
+    },
+    "end": {
+     "step": 7630,
+     "val": 2.531201808046252,
+     "report": 2.4793141731111166
+    }
+   },
+   "4.8e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   }
+  },
+  "8": {
+   "3e-4": {
+    "start": {
+     "step": 13733,
+     "val": 2.5622442502801475,
+     "report": 2.51003725727131
+    },
+    "resumed": null,
+    "end": null
+   },
+   "6e-4": {
+    "start": {
+     "step": 13733,
+     "val": 2.543531512572753,
+     "report": 2.4916138307518194
+    },
+    "resumed": null,
     "end": null
    },
    "1.2e-3": {
@@ -50,31 +114,14 @@
    },
    "2.4e-3": {
     "start": {
-     "step": 6867,
-     "val": 2.697283312727353,
-     "report": 2.645346172203459
+     "step": 13733,
+     "val": 2.610536813029874,
+     "report": 2.558456260763484
     },
     "resumed": null,
     "end": null
-   }
-  },
-  "8": {
-   "3e-4": {
-    "start": null,
-    "resumed": null,
-    "end": null
    },
-   "6e-4": {
-    "start": null,
-    "resumed": null,
-    "end": null
-   },
-   "1.2e-3": {
-    "start": null,
-    "resumed": null,
-    "end": null
-   },
-   "2.4e-3": {
+   "4.8e-3": {
     "start": null,
     "resumed": null,
     "end": null
@@ -147,9 +194,21 @@
   "decay_lr6e-4_4b": [
    "01MA1WSTK25JQPPXK5S6BVW636"
   ],
-  "decay_lr1.2e-3_4b": [],
+  "decay_lr1.2e-3_4b": [
+   "01MA1Y1M2ZMM8TWF3PEM3Z1963"
+  ],
   "decay_lr2.4e-3_4b": [
    "01MA1WZHK4B09VKBFNCMKC91PA"
+  ],
+  "decay_lr3e-4_8b": [
+   "01MA1YXXA8CDNBKM4E90BD0F4K"
+  ],
+  "decay_lr6e-4_8b": [
+   "01MA1Z3MGJRGKE0FZFM97RBC1G"
+  ],
+  "decay_lr1.2e-3_8b": [],
+  "decay_lr2.4e-3_8b": [
+   "01MA1Z3PSJFP7HV2AVHRNSEV6E"
   ]
  },
  "takes": []
