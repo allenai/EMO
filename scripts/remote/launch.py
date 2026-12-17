@@ -6,7 +6,7 @@ min-runtime (8h) and workspace (ai2/flex2, whose default budget is ai2/oe-other)
   python3 scripts/remote/launch.py --name my-eval --gpus 1 -- python scripts/... --out-dir /weka/oe-training-default/ryanwang/EMO/...
   python3 scripts/remote/launch.py --name my-train --nodes 4 --env OLMOE3_LR=4e-4 ... -- python scripts/sparse_experts/olmoe3_275m.py train <run> ai2/jupiter ...
 
-Jobs clone GitHub at HEAD, so commit and push first. With --nodes > 1 the command runs under torchrun on all nodes. The reference training job's
+Jobs clone GitHub at HEAD, so commit and push first. With --nodes > 1 (or --torchrun on one node) the command runs under torchrun. The reference training job's
 OLMOE3_* recipe settings are NOT inherited (a forgotten one would silently change the model): pass each with --env, or --inherit-recipe to
 start from them. --dry-run prints the spec without submitting. For real runs, keep the call in a checked-in script (CLAUDE.md).
 """
@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--env", action="append", default=[], metavar="K=V"); ap.add_argument("--inherit-recipe", action="store_true")
     ap.add_argument("--min-runtime", default="8h", help="protected from preemption this long; shorter schedules sooner"); ap.add_argument("--timeout", help="e.g. 24h")
     ap.add_argument("--priority", help="default: the reference job's"); ap.add_argument("--workspace", default="ai2/flex2"); ap.add_argument("--ref", help="copy another job's spec")
+    ap.add_argument("--image", help="Beaker image (default: the reference job's)"); ap.add_argument("--torchrun", action="store_true", help="also use torchrun on a single node")
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("cmd", nargs=argparse.REMAINDER); a = ap.parse_args()
     cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
     if not cmd: sys.exit("no command")
@@ -43,13 +44,16 @@ def main():
     if r.returncode: sys.exit(f"spec of {ref} failed: {(r.stdout + r.stderr)[-300:]}")
     spec = json.loads(r.stdout[r.stdout.index("{"):]); t = spec["tasks"][0]   # a multi-node job comes back as one identical task per node
     t.update(name="main", arguments=cmd); t["resources"]["gpuCount"] = a.gpus; t["context"]["minRuntime"] = a.min_runtime
+    if a.image: t["image"] = {"beaker": a.image}
+    if a.torchrun and a.nodes == 1: t["arguments"] = cmd = ["torchrun", "--standalone", f"--nproc-per-node={a.gpus}", *(cmd[1:] if cmd[0] == "python" else cmd)]
     if a.priority: t["context"]["priority"] = a.priority
     t.pop("timeout", None); t.pop("synchronizedStartTimeout", None)   # come back as nanoseconds, which `create` rejects
     if a.timeout: t["timeout"] = a.timeout
     if a.nodes > 1: t.update(replicas=a.nodes, leaderSelection=True, synchronizedStartTimeout="90m")
     env = {e["name"]: e for e in t["envVars"]}; new = {"GIT_REF": head, "NUM_NODES": a.nodes, "GANTRY_TASK_NAME": "main"}
     if not a.inherit_recipe: env = {k: e for k, e in env.items() if not k.startswith("OLMOE3_") or k in PATHS}
-    if a.nodes > 1: new |= {"GANTRY_RDZV_ID": random.randint(1, 9999), "OLMOE3_NUM_NODES": a.nodes, "OLMOE3_NUM_GPUS": a.gpus}
+    if a.nodes > 1: new["GANTRY_RDZV_ID"] = random.randint(1, 9999)
+    if a.nodes > 1 or a.torchrun: new |= {"OLMOE3_NUM_NODES": a.nodes, "OLMOE3_NUM_GPUS": a.gpus}
     for kv in a.env:
         k, eq, v = kv.partition("=")
         if not eq: sys.exit(f"--env {kv}: expected K=V")

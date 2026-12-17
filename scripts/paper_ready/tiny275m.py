@@ -1,0 +1,275 @@
+"""The "paper-ready" 275M MoE: the OLMo-core team's current scaling-ladder 275M rung (allenai/scaling-ladders main, ladders/olmoe3/workloads/
+arch.py, the OLMo 3.5 hero recipe at 275M active parameters), trained on ai2/jupiter H100s.
+
+Model: d_model 544, 16 layers, 4 heads / 2 KV heads x 128, KDA everywhere except NoPE gated full attention at layers 7 and 15, dense layer 0
+(8 x d_model), 15 MoE layers of 512 routed experts (top-16, hidden 544, latent 272) + 1 shared. 280.0M active / 3.583B total.
+
+Differences from scripts/sparse_experts/olmoe3_275m.py (the architecture of the earlier experiments), all deliberate:
+  * architecture above; OLMo-core main (external/OLMo-core-v3) instead of the August branch, which also keeps KDA's decay parameters in FP32 (#967)
+  * token embeddings are really exempt from weight decay ("*embeddings.weight"; the old pattern never matched)
+  * global load balancing (local-batch counts summed over all ranks) for standard AND EMO routing. The balancing window is one micro-batch over
+    all ranks, so ranks x OLMOE3_RANK_MB must equal the 64-sequence batch (no gradient accumulation): enforced below, so node count cannot change the loss
+  * LR decay to 0 is part of the recipe: a constant-LR trunk, and decay runs that branch off its checkpoints
+Same as before: Dolma 3.5 14T in the same order (loader seed 928543231), 64 x 8192 = 524,288 tokens per step, AdamW (0.9, 0.95) wd 0.1, clip 1.0,
+2,000-step linear warmup. On H100 flash-attn 2 and the FLA KDA kernel replace the ladder's Blackwell-only kernels (same math).
+
+  torchrun ... scripts/paper_ready/tiny275m.py train <run_name> ai2/jupiter      # normally through scripts/paper_ready/launch_*.sh
+Env:
+  OLMOE3_LR             peak LR (required)
+  OLMOE3_STEPS          last step of the run = the end of the LR schedule (required)
+  OLMOE3_DECAY_STEPS    linear decay to 0 over the last N steps; 0 (default) = constant LR to the end
+  OLMOE3_LOAD_PATH      checkpoint to branch from, with optimizer, step counter and data position (a restarted job resumes its own folder first)
+  OLMOE3_FIXED_STEPS    permanent checkpoints, comma separated; nothing else is kept except a rolling one every OLMOE3_EPHEMERAL steps (default 1000)
+  OLMOE3_KEEP_FINAL     1 (default) saves the last step; 0 for decay runs that only report their score
+  OLMOE3_HARD_STOP      stop here without changing the schedule (smoke tests)
+  OLMOE3_EVAL_STEPS     extra steps at which the held-out CE is measured (always measured at the start of a branched run and at the end)
+  OLMOE3_EMO            1 = EMO document pools (16..512 experts, uniform size); 0 (default) = standard routing
+  OLMOE3_LB_WEIGHT, OLMOE3_WEIGHT_DECAY   default 0.01, 0.1
+  OLMOE3_NUM_NODES, OLMOE3_NUM_GPUS, OLMOE3_RANK_MB
+"""
+from __future__ import annotations
+
+import json, logging, math, os, sys
+from copy import deepcopy
+from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path
+from typing import List, Tuple
+
+import numpy as np
+import torch
+import torch.distributed as dist
+
+from olmo_core.config import DType
+from olmo_core.data import DataMixBase, InstanceFilterConfig, NumpyDataLoaderConfig, NumpyFSLDatasetConfig, TokenizerName
+from olmo_core.data.utils import get_labels
+from olmo_core.distributed.parallel import DataParallelType
+from olmo_core.distributed.utils import get_rank, get_world_size
+from olmo_core.internal.experiment import CommonComponents, DataComponents, build_config, main
+from olmo_core.nn.attention import AttentionBackendName, AttentionConfig, AttentionType, GateConfig, GateGranularity, KimiDeltaAttentionConfig
+from olmo_core.nn.ddp import OLMoDDPTransformerBlockConfig
+from olmo_core.nn.layer_norm import LayerNormConfig, LayerNormType
+from olmo_core.nn.lm_head import LMHeadConfig
+from olmo_core.nn.moe import EmoRouterConfig, LatentMoEConfig, MoELoadBalancingLossGranularity, MoERouterGatingFunction
+from olmo_core.nn.moe.v2.ep_config import ExpertParallelConfig, ExpertParallelPath
+from olmo_core.nn.moe.v2.fp8 import MoERowwiseFP8Config
+from olmo_core.nn.moe.v2.routed_experts import RoutedExpertsConfig
+from olmo_core.nn.moe.v2.router import MoERouterConfigV2
+from olmo_core.nn.moe.v2.shared_experts import SharedExpertsConfig
+from olmo_core.nn.transformer import OLMoDDPModelConfig, TransformerBlockType, TransformerType
+from olmo_core.optim import OLMoDDPOptimizerConfig, OptimGroupOverride
+from olmo_core.optim.scheduler import WSD, ConstantWithWarmup
+from olmo_core.train import Duration, LoadStrategy, TrainerConfig
+from olmo_core.train.callbacks import BeakerCallback, Callback, CheckpointerCallback, CheckpointRemovalStrategy, SpeedMonitorCallback, WandBCallback
+from olmo_core.train.checkpoint import CheckpointerConfig
+from olmo_core.train.train_module import OLMoDDPTrainModuleConfig, TransformerDataParallelConfig
+from olmo_core.utils import get_default_device
+
+log = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parents[2]
+env = os.environ.get
+ints = lambda name: [int(x) for x in env(name, "").split(",") if x]
+
+# ---- model: the ladder's 275m geometry -------------------------------------------------------------------------------------------------------
+VOCAB_SIZE, EOS = 100_352, 100_257
+D_MODEL, N_LAYERS, N_HEADS, N_KV_HEADS, HEAD_DIM = 544, 16, 4, 2, 128
+NUM_EXPERTS, TOP_K, LATENT = 512, 16, D_MODEL // 2
+INIT_SEED, INIT_STD = 12536, 0.02
+FULL_ATTENTION_LAYERS = tuple(range(7, N_LAYERS, 8))
+EXPECTED_PARAMS = (279_993_216, 225_401_728, 3_582_638_976)   # active, active non-embedding, total: the ladder's own guard
+
+# ---- recipe ----------------------------------------------------------------------------------------------------------------------------------
+SEQ_LEN, BATCH_SEQS, WARMUP = 8192, 64, 2000
+BATCH = SEQ_LEN * BATCH_SEQS
+LOADER_SEED = 928_543_231
+LR, STEPS, DECAY = float(env("OLMOE3_LR", "nan")), int(env("OLMOE3_STEPS", "0")), int(env("OLMOE3_DECAY_STEPS", "0"))
+LOAD_PATH, HARD_STOP = env("OLMOE3_LOAD_PATH") or None, int(env("OLMOE3_HARD_STOP", "0")) or None
+FIXED_STEPS, EVAL_STEPS = ints("OLMOE3_FIXED_STEPS"), ints("OLMOE3_EVAL_STEPS")
+KEEP_FINAL, EMO = env("OLMOE3_KEEP_FINAL", "1") == "1", env("OLMOE3_EMO", "0") == "1"
+LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
+NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
+if NODES * GPUS * RANK_MB != BATCH_SEQS:
+    raise SystemExit(f"{NODES} nodes x {GPUS} GPUs x OLMOE3_RANK_MB={RANK_MB} != {BATCH_SEQS} sequences: accumulation would change the load-balancing window")
+if not (LR > 0 and STEPS > WARMUP and 0 <= DECAY <= STEPS - WARMUP):
+    raise SystemExit(f"bad schedule: OLMOE3_LR={LR} OLMOE3_STEPS={STEPS} OLMOE3_DECAY_STEPS={DECAY}")
+DATA_ROOT = env("OLMOE3_DATA_ROOT", "s3://ai2-llm")
+SAVE_ROOT = env("OLMOE3_SAVE_ROOT", "/weka/oe-training-default/ryanwang/EMO/paper_ready")
+WORK_DIR = env("OLMOE3_WORK_DIR", "/weka/oe-training-default/ryanwang/dataset-cache")
+# 8,000-instance samples of the training stream at ~300B tokens, beyond every run here: "val" for choosing hyperparameters, "report" for reporting
+SAMPLES = "/weka/oe-training-default/ryanwang/EMO/sparse_experts/olmoe3_routing"
+HELDOUT = {"val": f"{SAMPLES}/sample_8k_300b_val.npz", "report": f"{SAMPLES}/sample_8k_300b.npz"}
+
+
+class Dolma3p5(DataMixBase):
+    """The 14T mix, which OLMo-core main no longer ships; the list is read from the August submodule so the file order (= the data order) is unchanged."""
+    full = "Dolma3p5-14t"
+
+    def build(self, base_dir: str, tokenizer: str) -> Tuple[List[str], List[str]]:
+        assert tokenizer == TokenizerName.dolma2, tokenizer
+        rows = [l.strip().split(",") for l in (ROOT / "external/OLMo-core/src/olmo_core/data/mixes/Dolma3p5-14t.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
+        assert len(rows) == 1167, len(rows)
+        return [f"{base_dir.rstrip('/')}/{p.replace('{TOKENIZER}', tokenizer)}" for _, p in rows], [l for l, _ in rows]
+
+
+@dataclass
+class HeldoutCE(Callback):
+    """Mean next-token CE over whole held-out instances (the metric of the earlier reports), all experts available. One json per measured step."""
+    paths: dict = field(default_factory=dict)
+    out_dir: str = ""
+    steps: List[int] = field(default_factory=list)
+    on_start: bool = False
+    batch_size: int = 2
+
+    def pre_train(self):
+        if self.on_start: self.run()
+
+    def post_step(self):
+        if self.step in self.steps and self.step != self.trainer.max_steps: self.run()
+
+    def post_train(self): self.run()
+
+    def run(self):
+        tm, dev, rank, world = self.trainer.train_module, get_default_device(), get_rank(), get_world_size()
+        res = {"step": self.step, "tokens": self.trainer.global_train_tokens_seen, "lr": LR, "decay_steps": DECAY, "final_step": STEPS}
+        for name, path in self.paths.items():
+            toks = np.load(path)["tokens"][rank::world]; s = torch.zeros(2, dtype=torch.float64, device=dev)
+            for i in range(0, math.ceil(8000 / world), self.batch_size):
+                # every rank runs the same number of forwards (the global load-balancing counts are all-reduced): short ranks repeat a batch, unscored
+                own = i < len(toks); b = {"input_ids": torch.from_numpy(toks[i if own else 0 : (i if own else 0) + self.batch_size].astype(np.int64)).to(dev)}
+                with torch.no_grad():
+                    labels = get_labels(b); ce = tm.eval_batch(b, labels=labels).ce_loss
+                if own: m = labels.ne(-100); s += torch.stack([ce.double().view_as(labels)[m].sum(), m.double().sum()])
+            if world > 1: dist.all_reduce(s)
+            res[name] = (s[0] / s[1]).item(); res[name + "_tokens"] = int(s[1].item())
+            self.trainer.record_metric(f"eval/heldout/{name} CE", res[name])
+        if rank == 0:
+            Path(self.out_dir).mkdir(parents=True, exist_ok=True); Path(self.out_dir, f"step{self.step}.json").write_text(json.dumps(res))
+            log.info(f"HELDOUT {json.dumps(res)}")
+        torch.cuda.empty_cache()
+
+
+@dataclass
+class CheckSetup(Callback):
+    """Refuse to train if one of the fixes of this recipe is not in effect."""
+    def pre_train(self):
+        tm = self.trainer.train_module; wd = {}
+        for g in tm.optim.param_groups:
+            for n in g["named_params"]: wd[n] = g["weight_decay"]
+        emb = [n for n in wd if n.endswith("embeddings.weight")]
+        assert len(emb) == 1 and wd[emb[0]] == 0.0, f"embeddings are weight-decayed: {[(n, wd[n]) for n in emb]}"
+        assert all(v == WEIGHT_DECAY for n, v in wd.items() if n not in emb), "unexpected weight decay group"
+        p = dict(tm.model.named_parameters()); kda = [n for n in p if n.endswith(("A_log", "dt_bias"))]
+        assert len(kda) == 2 * (N_LAYERS - len(FULL_ATTENTION_LAYERS)) and all(p[n].dtype == torch.float32 for n in kda), "KDA decay parameters are not FP32"
+        log.info(f"SETUP OK: {emb[0]} wd 0, {len(wd) - 1} other tensors wd {WEIGHT_DECAY}, {len(kda)} KDA decay tensors FP32, start step {self.step}")
+
+
+def norm() -> LayerNormConfig: return LayerNormConfig(name=LayerNormType.rms, eps=1e-6, bias=False, dtype=DType.float32)
+
+
+def kda() -> KimiDeltaAttentionConfig:
+    return KimiDeltaAttentionConfig(n_heads=N_HEADS, n_v_heads=N_HEADS, head_dim=HEAD_DIM, expand_v=2.0, allow_neg_eigval=True, conv_size=4, conv_bias=False,
+                                    norm_eps=1e-5, use_experimental_kernels=False, dtype=DType.float32)
+
+
+def full_attention() -> AttentionConfig:
+    return AttentionConfig(name=AttentionType.default, n_heads=N_HEADS, n_kv_heads=N_KV_HEADS, head_dim=HEAD_DIM, bias=False,
+                           gate=GateConfig(granularity=GateGranularity.elementwise, full_precision=True), rope=None, qk_norm=norm(),
+                           backend=AttentionBackendName(env("OLMOE3_ATTN_BACKEND", "flash_2")), scalable_softmax=True, dtype=DType.float32,
+                           use_head_qk_norm=True, qk_norm_per_head_gains=True)
+
+
+def shared(hidden: int) -> SharedExpertsConfig: return SharedExpertsConfig(d_model=D_MODEL, hidden_size=hidden, num_experts=1, bias=False, dtype=DType.float32)
+
+
+BLOCK = dict(name=TransformerBlockType.moe_fused_v2, use_peri_norm=True, use_pre_norm=False, checkpoint_attn=False, checkpoint_permute_moe_unpermute=False,
+             checkpoint_second_unpermute=False)
+
+
+def moe_block(mixer) -> OLMoDDPTransformerBlockConfig:
+    fp8 = lambda: MoERowwiseFP8Config(enabled=False, fused_autograd_recompute_swiglu=False)
+    emo = EmoRouterConfig(eos_token_id=EOS, min_document_expert_pool=TOP_K, max_document_expert_pool=NUM_EXPERTS, eval_document_expert_pool=NUM_EXPERTS) if EMO else None
+    return OLMoDDPTransformerBlockConfig(
+        **BLOCK, sequence_mixer=mixer, layer_norm=norm(), shared_experts=shared(D_MODEL),
+        routed_experts=RoutedExpertsConfig(d_model=LATENT, hidden_size=D_MODEL, num_experts=NUM_EXPERTS, bias=False, dtype=DType.float32, rowwise_fp8=fp8()),
+        routed_experts_router=MoERouterConfigV2(
+            d_model=D_MODEL, num_experts=NUM_EXPERTS, top_k=TOP_K, bias=False, normalize_expert_weights=1.0, gating_function=MoERouterGatingFunction.softmax,
+            dtype=DType.float32, lb_loss_weight=LB_WEIGHT, lb_loss_granularity=MoELoadBalancingLossGranularity.local_batch, global_load_balancing=True,
+            z_loss_weight=1e-5, restore_weight_scale=True, use_recompute_fp32_cast=False, emo=emo),
+        latent_moe=LatentMoEConfig(latent_dim=LATENT, up_proj_input_norm_enabled=False),
+        ep=ExpertParallelConfig(path=ExpertParallelPath.rowwise_nvshmem), rowwise_fp8=fp8())
+
+
+def build_model(common: CommonComponents) -> OLMoDDPModelConfig:
+    assert common.tokenizer.padded_vocab_size() == VOCAB_SIZE
+    model = OLMoDDPModelConfig(
+        name=TransformerType.moe_fused_v2, d_model=D_MODEL, vocab_size=VOCAB_SIZE, n_layers=N_LAYERS, block=moe_block(kda()),
+        block_overrides={0: OLMoDDPTransformerBlockConfig(**BLOCK, sequence_mixer=kda(), layer_norm=norm(), shared_experts=shared(8 * D_MODEL)),
+                         **{i: moe_block(full_attention()) for i in FULL_ATTENTION_LAYERS}},
+        lm_head=LMHeadConfig(layer_norm=norm(), bias=False, dtype=DType.float32), embedding_norm=norm(), dtype=DType.float32, init_method="normal",
+        init_seed=INIT_SEED, init_std=INIT_STD, embed_scale=math.sqrt(D_MODEL), tie_word_embeddings=False, two_batch_overlap=False,
+        recompute_all_blocks_by_chunk=False, recompute_each_block=False)
+    model.validate()
+    got = (model.num_active_params, model.num_active_non_embedding_params, model.num_params)
+    if got != EXPECTED_PARAMS: raise SystemExit(f"parameter counts {got} != the ladder's {EXPECTED_PARAMS}")
+    return model
+
+
+def build_common(cli_context, **kw) -> CommonComponents:
+    return CommonComponents(run_name=cli_context.run_name, root_dir="/weka/oe-training-default/ai2-llm", work_dir=WORK_DIR, save_folder=f"{SAVE_ROOT}/{cli_context.run_name}", launch=None,
+                            tokenizer=kw["tokenizer"], max_sequence_length=kw["max_sequence_length"], global_batch_size=kw["global_batch_size"])
+
+
+def build_data(common: CommonComponents) -> DataComponents:
+    return DataComponents(
+        dataset=NumpyFSLDatasetConfig.from_data_mix(
+            Dolma3p5.full, tokenizer=common.tokenizer, mix_base_dir=DATA_ROOT, work_dir=common.work_dir, sequence_length=SEQ_LEN, max_target_sequence_length=SEQ_LEN,
+            generate_doc_lengths=False, instance_filter_config=InstanceFilterConfig(repetition_max_period=13, repetition_min_period=1, repetition_max_count=32)),
+        data_loader=NumpyDataLoaderConfig(global_batch_size=BATCH, seed=LOADER_SEED, num_workers=8, prefetch_factor=8, num_threads=4))
+
+
+def build_train_module(common: CommonComponents) -> OLMoDDPTrainModuleConfig:
+    return OLMoDDPTrainModuleConfig(
+        rank_microbatch_size=RANK_MB * SEQ_LEN, max_sequence_length=SEQ_LEN,
+        optim=OLMoDDPOptimizerConfig(
+            lr=LR, weight_decay=WEIGHT_DECAY, betas=(0.9, 0.95),
+            group_overrides=[OptimGroupOverride(params=["*embeddings.weight"], opts={"weight_decay": 0.0}),
+                             OptimGroupOverride(params=["*routed_experts.w_up_gate", "*routed_experts.w_down"], opts={})],
+            compile=True, dtype=DType.float32, sigma_factor=6, max_grad_norm=1.0, use_distributed=True),
+        scheduler=WSD(warmup=WARMUP, decay=DECAY, decay_fraction=None) if DECAY else ConstantWithWarmup(warmup=WARMUP),
+        compile_model=True, dp_config=TransformerDataParallelConfig(name=DataParallelType.ddp, reduce_grads_in_fp32=True, accumulate_grads_in_fp32=True),
+        z_loss_multiplier=1e-5, max_grad_norm=1.0)
+
+
+def build_trainer(common: CommonComponents) -> TrainerConfig:
+    tags = ["pretraining", "paper_ready", "tiny275m", "emo" if EMO else "std", "decay" if DECAY else "trunk", f"lr{LR:g}", *[t for t in env("OLMOE3_WANDB_TAGS", "").split(",") if t]]
+    t = TrainerConfig(
+        load_strategy=LoadStrategy.always if LOAD_PATH else LoadStrategy.if_available, load_path=LOAD_PATH, save_folder=common.save_folder, work_dir=common.work_dir,
+        save_overwrite=False, checkpointer=CheckpointerConfig(save_thread_count=3, load_thread_count=8, throttle_uploads=True), metrics_collect_interval=10,
+        cancel_check_interval=1000, async_bookkeeping=False, max_duration=Duration.steps(STEPS), hard_stop=Duration.steps(HARD_STOP) if HARD_STOP else None)
+    return (
+        t.with_callback("checkpointer", TrainCheckpointer(
+            save_interval=None, ephemeral_save_interval=int(env("OLMOE3_EPHEMERAL", "1000")), fixed_steps=FIXED_STEPS or None, max_checkpoints=None, save_async=False,
+            pre_train_checkpoint=False, remove=CheckpointRemovalStrategy.ephemeral_only, keep_final=KEEP_FINAL))
+        .with_callback("heldout", HeldoutCE(paths=HELDOUT, out_dir=f"{common.save_folder}/heldout", steps=sorted({*FIXED_STEPS, *EVAL_STEPS}), on_start=LOAD_PATH is not None, batch_size=min(4, RANK_MB)))
+        .with_callback("check_setup", CheckSetup())
+        .with_callback("speed_monitor", SpeedMonitorCallback())
+        .with_callback("beaker", BeakerCallback())
+        .with_callback("wandb", WandBCallback(name=common.run_name, group=common.run_name, project="emo-extension", entity="ryanyxw", cancel_check_interval=1000, enabled=True, tags=tags)))
+
+
+@dataclass
+class TrainCheckpointer(CheckpointerCallback):
+    """keep_final=False: do not write the last step (40 GB) of a run that only reports a score."""
+    keep_final: bool = True
+
+    def post_train(self):
+        if self.keep_final: return super().post_train()
+        self._await_last_checkpoint()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 4: raise SystemExit(__doc__)
+    print(f"[tiny275m] lr={LR:g} steps={STEPS:,} ({STEPS * BATCH:,} tokens) decay_steps={DECAY} load={LOAD_PATH} emo={EMO} lb={LB_WEIGHT} wd={WEIGHT_DECAY} "
+          f"nodes={NODES} gpus={GPUS} rank_mb={RANK_MB} fixed={FIXED_STEPS}", flush=True)
+    main(config_builder=partial(build_config, global_batch_size=BATCH, max_sequence_length=SEQ_LEN, num_nodes=NODES, common_config_builder=build_common, data_config_builder=build_data,
+                                model_config_builder=build_model, train_module_config_builder=build_train_module, trainer_config_builder=build_trainer, include_default_evals=False, num_execution_units=1, process_group_timeout_seconds=3600))
