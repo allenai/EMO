@@ -9,7 +9,7 @@ ended early (runs resume from their own folder, on any node count), and prints t
 
   python3 scripts/paper_ready/lr_sweep.py                     # status only
   python3 scripts/paper_ready/lr_sweep.py --submit            # one pass: submit / re-submit
-  python3 scripts/paper_ready/lr_sweep.py --submit --only trunk_lr3e-4 --nodes 2
+  python3 scripts/paper_ready/lr_sweep.py --submit --only trunk_lr3e-4 --nodes 8
 """
 import argparse, json, re, subprocess, sys, time
 from pathlib import Path
@@ -25,7 +25,7 @@ BRANCH = {h: s - DECAY[h] for h, s in HORIZONS.items()}                         
 IMAGE = "akshitab/olmo-core-tch2130cu129-sm80-2026-09-11"                        # torch 2.13 + flash-attn 2, which OLMo-core main's KDA kernel needs
 ENV = {"PYTHONPATH": "external/OLMo-core-v3/src", "GANTRY_INSTALL_CMD": "uv pip install --system --break-system-packages -e 'external/OLMo-core-v3[beaker,wandb,fla]' wandb==0.24.0",
        "OLMO_CORE_VERSION": "3.0.0", "OLMOE3_SAVE_ROOT": SAVE, "OLMOE3_EMO": "0", "OLMOE3_LB_WEIGHT": "0.01", "OLMOE3_WEIGHT_DECAY": "0.1", "OLMOE3_WANDB_TAGS": "lr_sweep"}
-NODES = {"trunk": 4, "decay": 2}                                                  # 1 node runs out of memory: 8 sequences per GPU do not fit on an H100
+NODES = {"trunk": 4, "decay": 4}   # 1 and 2 nodes run out of memory (8 and 4 sequences per H100)
 MAX_LAUNCHES = 12
 
 
@@ -67,7 +67,7 @@ def refresh(x):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on run names"); ap.add_argument("--nodes", type=int, choices=[2, 4, 8])
+    ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on run names"); ap.add_argument("--nodes", type=int, choices=[4, 8])
     a = ap.parse_args(); STATE.parent.mkdir(parents=True, exist_ok=True); S = json.loads(STATE.read_text()) if STATE.exists() else {}
     R = list(runs())
     for name, *_ in R:
