@@ -2,7 +2,9 @@
 	path = external/OLMo-core
 	url = https://github.com/allenai/OLMo-core.git
 	branch = codex/olmoe3-integration-run
+	shallow = true
 [submodule "external/OLMo-core-v3"]
 	path = external/OLMo-core-v3
 	url = https://github.com/allenai/OLMo-core.git
 	branch = main
+	shallow = true

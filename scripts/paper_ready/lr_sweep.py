@@ -23,7 +23,7 @@ HORIZONS = {h: -(-h * 10**9 // BATCH) for h in (4, 8, 16, 32)}                  
 DECAY = {h: round(s / 10) for h, s in HORIZONS.items()}                          # last 10%
 BRANCH = {h: s - DECAY[h] for h, s in HORIZONS.items()}                          # 6867, 13733, 27466, 54932
 IMAGE = "akshitab/olmo-core-tch2130cu129-sm80-2026-09-11"                        # torch 2.13 + flash-attn 2, which OLMo-core main's KDA kernel needs
-ENV = {"PYTHONPATH": "external/OLMo-core-v3/src", "GANTRY_INSTALL_CMD": "uv pip install --system --break-system-packages -e 'external/OLMo-core-v3[beaker,wandb,fla]'",
+ENV = {"PYTHONPATH": "external/OLMo-core-v3/src", "GANTRY_INSTALL_CMD": "uv pip install --system --break-system-packages -e 'external/OLMo-core-v3[beaker,wandb,fla]' wandb==0.24.0",
        "OLMO_CORE_VERSION": "3.0.0", "OLMOE3_SAVE_ROOT": SAVE, "OLMOE3_EMO": "0", "OLMOE3_LB_WEIGHT": "0.01", "OLMOE3_WEIGHT_DECAY": "0.1", "OLMOE3_WANDB_TAGS": "lr_sweep"}
 NODES = {"trunk": 4, "decay": 1}
 MAX_LAUNCHES = 12
