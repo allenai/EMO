@@ -826,7 +826,7 @@ show(location.hash && document.getElementById(location.hash.slice(1)) ? location
 _LC_COLORS = ["#2563eb", "#dc2626", "#059669", "#7c3aed", "#d97706", "#0891b2"]
 
 
-def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through the 10B tokens", xfmt=lambda v: f"{v:.0f}%", W=480, H=280, xlabels=None, shade=None, yrange=None, fs=1.0, legend_on=True):
+def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through the 10B tokens", xfmt=lambda v: f"{v:.0f}%", W=480, H=280, xlabels=None, shade=None, yrange=None, fs=1.0, legend_on=True, yfmt="{:.2f}"):
     """Interactive line chart (inline SVG; hovering shows every series' value at the nearest x).
     xs: x values; series: dicts(name, y=list with None for missing, dashed=False, const=False (horizontal reference line), color);
     xlabels: explicit tick labels; shade=(x_from, label) tints the plot area from x_from rightwards (e.g. a finetuning stage);
@@ -855,7 +855,7 @@ def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through 
     mag = 10 ** math.floor(math.log10(step)); step = math.ceil(step / mag) * mag
     t = math.ceil(ymin / step) * step
     while t <= ymax:
-        g.append(f'<line x1="{x0}" x2="{x0+pw}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="#e5e7eb"/><text x="{x0-6*fs:.1f}" y="{Y(t)+4*fs:.1f}" font-size="{F(11)}" text-anchor="end" fill="#475569">{t:.2f}</text>')
+        g.append(f'<line x1="{x0}" x2="{x0+pw}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="#e5e7eb"/><text x="{x0-6*fs:.1f}" y="{Y(t)+4*fs:.1f}" font-size="{F(11)}" text-anchor="end" fill="#475569">{yfmt.format(t)}</text>')
         t += step
     for v, lab in zip(xs, labels):
         g.append(f'<text x="{X(v):.1f}" y="{y0+ph+16*fs:.1f}" font-size="{F(11)}" text-anchor="middle" fill="#475569">{lab}</text>')
@@ -2920,12 +2920,19 @@ def presentation_section():
 TAB_CSS = ("<style>.rp-tabs{max-width:1400px;margin:18px auto 0;display:flex;gap:6px;border-bottom:1px solid var(--line)}"
            ".rp-tabs button{font:600 14px/1 inherit;font-family:inherit;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px 12px;cursor:pointer;margin-bottom:-1px}"
            ".rp-tabs button.on{color:var(--ink);border-bottom-color:#1d5b86}.rp-tabs button:hover{color:var(--ink)}"
-           "body.tab-plots .rp-toc{display:none}body.tab-plots #q5{display:none}body:not(.tab-plots) #plots{display:none}"
-           "body.tab-plots .rp-wrap{display:block}body.tab-plots .rp-wrap > main{max-width:1400px;margin:0 auto;width:100%}#plots .card{max-width:none}</style>")
+           "body.tab-plots .rp-toc,body.tab-paper .rp-toc{display:none}body.tab-plots #q5,body.tab-paper #q5{display:none}body:not(.tab-plots) #plots{display:none}body:not(.tab-paper) #paper{display:none}"
+           "body.tab-plots .rp-wrap,body.tab-paper .rp-wrap{display:block}body.tab-plots .rp-wrap > main,body.tab-paper .rp-wrap > main{max-width:1400px;margin:0 auto;width:100%}#plots .card,#paper .card{max-width:none}</style>")
 TAB_JS = ("<script>(function(){const b=document.body,bt=[...document.querySelectorAll('.rp-tabs button')];"
-          "const show=t=>{b.classList.toggle('tab-plots',t==='plots');bt.forEach(x=>x.classList.toggle('on',x.dataset.tab===t));if(t==='plots'){history.replaceState(null,'','#plots');}else if(location.hash==='#plots'){history.replaceState(null,'',' ');}};"
-          "bt.forEach(x=>x.addEventListener('click',()=>show(x.dataset.tab)));show(location.hash==='#plots'?'plots':'report');"
-          "window.addEventListener('hashchange',()=>{if(location.hash==='#plots')show('plots');else if(location.hash.startsWith('#s'))show('report');});})();</script>")
+          "const T=['plots','paper'],h=()=>location.hash.slice(1);"
+          "const show=t=>{T.forEach(x=>b.classList.toggle('tab-'+x,t===x));bt.forEach(x=>x.classList.toggle('on',x.dataset.tab===t));if(T.includes(t)){history.replaceState(null,'','#'+t);}else if(T.includes(h())){history.replaceState(null,'',' ');}};"
+          "bt.forEach(x=>x.addEventListener('click',()=>show(x.dataset.tab)));show(T.includes(h())?h():'report');"
+          "window.addEventListener('hashchange',()=>{if(T.includes(h()))show(h());else if(location.hash.startsWith('#s'))show('report');});})();</script>")
+
+
+def paper_ready_section():
+    """The third tab of the Disjoint Training Report: the tuned baseline (scripts/paper_ready/report_section.py)."""
+    import sys; sys.path.insert(0, str(ROOT / "scripts/paper_ready")); import report_section
+    return report_section.section(card, table, line_chart, CHART_CSS)
 
 
 def artifact_page(body, path):
@@ -2946,9 +2953,9 @@ def artifact_page(body, path):
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
 {ARTIFACT_CSS}</head>
-<body><header class="rp-head"><div><h1>Disjoint Training Report</h1></div><div class="rp-tabs"><button type="button" class="on" data-tab="report">Report</button><button type="button" data-tab="plots">Presentation plots</button></div></header>
+<body><header class="rp-head"><div><h1>Disjoint Training Report</h1></div><div class="rp-tabs"><button type="button" class="on" data-tab="report">Report</button><button type="button" data-tab="plots">Presentation plots</button><button type="button" data-tab="paper">Paper-ready</button></div></header>
 <div class="rp-wrap"><nav class="rp-toc" aria-label="Contents"><h2>Contents</h2><ol>{toc}</ol></nav>
-<main><section class="tab active" id="q5">{body}</section><section class="tab active" id="plots">{presentation_section()}</section><p class="rp-foot">Built {stamp} by scripts/olmoe3_routing/build_report.py. Held-out cross-entropy in nats per token on a 300B-stream sample of 8,000 unseen documents and on the v3-small ppl sets.</p></main></div>
+<main><section class="tab active" id="q5">{body}</section><section class="tab active" id="plots">{presentation_section()}</section><section class="tab active" id="paper">{paper_ready_section()}</section><p class="rp-foot">Built {stamp} by scripts/olmoe3_routing/build_report.py. Held-out cross-entropy in nats per token on a 300B-stream sample of 8,000 unseen documents and on the v3-small ppl sets.</p></main></div>
 {CHART_JS}{ARTIFACT_CSS}{TAB_CSS}{ARTIFACT_JS}{TAB_JS}</body></html>""")   # the stylesheet is repeated after the body so it also wins over the inline <style> blocks of the sections)
     print(f"Wrote Disjoint Training Report -> {path} ({path.stat().st_size/1e6:.1f} MB)")
 

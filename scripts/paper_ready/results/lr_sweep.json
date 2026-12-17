@@ -1,0 +1,156 @@
+{
+ "lrs": [
+  "3e-4",
+  "6e-4",
+  "1.2e-3",
+  "2.4e-3"
+ ],
+ "horizons": {
+  "4": 7630,
+  "8": 15259,
+  "16": 30518,
+  "32": 61036
+ },
+ "decay": {
+  "4": {
+   "3e-4": {
+    "start": {
+     "step": 6867,
+     "val": 2.7479530879785594,
+     "report": 2.695903426802012
+    },
+    "resumed": {
+     "step": 6867,
+     "val": 2.747952532897379,
+     "report": 2.695900447286675
+    },
+    "end": {
+     "step": 7630,
+     "val": 2.6467248101026395,
+     "report": 2.594340540344509
+    }
+   },
+   "6e-4": {
+    "start": {
+     "step": 6867,
+     "val": 2.6902723319808217,
+     "report": 2.6383453204709064
+    },
+    "resumed": {
+     "step": 6867,
+     "val": 2.690271517688153,
+     "report": 2.6383442030682605
+    },
+    "end": null
+   },
+   "1.2e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "2.4e-3": {
+    "start": {
+     "step": 6867,
+     "val": 2.697283312727353,
+     "report": 2.645346172203459
+    },
+    "resumed": null,
+    "end": null
+   }
+  },
+  "8": {
+   "3e-4": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "6e-4": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "1.2e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "2.4e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   }
+  },
+  "16": {
+   "3e-4": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "6e-4": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "1.2e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "2.4e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   }
+  },
+  "32": {
+   "3e-4": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "6e-4": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "1.2e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   },
+   "2.4e-3": {
+    "start": null,
+    "resumed": null,
+    "end": null
+   }
+  }
+ },
+ "jobs": {
+  "trunk_lr3e-4": [
+   "01MA1T0A3G9P0JGV6CKSDYP53D"
+  ],
+  "trunk_lr6e-4": [
+   "01MA1T0CD7NY0SA945FMHWVCPW"
+  ],
+  "trunk_lr1.2e-3": [
+   "01MA1SKBM9VQQYQW16YCK2JAH7",
+   "01MA1T07PQJDVG796VR2V1EJYG",
+   "01MA1TTV3MM4QT9HP6PDHP5GH1",
+   "01MA1V8PHGKCV0ADDFEEG6QPTY"
+  ],
+  "trunk_lr2.4e-3": [
+   "01MA1T0EPBMR7S1E1MHV7835X5"
+  ],
+  "decay_lr3e-4_4b": [
+   "01MA1WSR99254GW6K77KRWXF9J"
+  ],
+  "decay_lr6e-4_4b": [
+   "01MA1WSTK25JQPPXK5S6BVW636"
+  ],
+  "decay_lr1.2e-3_4b": [],
+  "decay_lr2.4e-3_4b": [
+   "01MA1WZHK4B09VKBFNCMKC91PA"
+  ]
+ },
+ "takes": []
+}

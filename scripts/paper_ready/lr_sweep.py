@@ -72,11 +72,18 @@ def refresh(x):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on run names"); ap.add_argument("--nodes", type=int, choices=[4, 8])
+    ap.add_argument("--export", action="store_true", help="write the scores to results/lr_sweep.json, the input of report_section.py")
     a = ap.parse_args(); STATE.parent.mkdir(parents=True, exist_ok=True); lock = open(STATE.with_suffix(".lock"), "w"); fcntl.flock(lock, fcntl.LOCK_EX); S = json.loads(STATE.read_text()) if STATE.exists() else {}
     R = list(runs())
     for name, *_ in R:
         for x in S.get(name, []): refresh(x)
     STATE.write_text(json.dumps(S, indent=1)); ckpt = lambda n: {c for x in S.get(n, []) for c in x.get("ckpt", [])}
+    if a.export:
+        ce = {n: {k: v for x in L for k, v in x.get("ce", {}).items()} for n, L in S.items()}; pick = lambda d: {k: d[k] for k in ("step", "val", "report")} if d else None
+        f = Path(__file__).parent / "results/lr_sweep.json"; f.parent.mkdir(exist_ok=True); old = json.loads(f.read_text()) if f.exists() else {}
+        f.write_text(json.dumps({"lrs": LRS, "horizons": {str(h): n for h, n in HORIZONS.items()}, "decay": {str(h): {lr: {"start": pick(ce.get(f"trunk_lr{lr}", {}).get(str(BRANCH[h]))),
+                     "resumed": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(BRANCH[h]))), "end": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(HORIZONS[h])))} for lr in LRS} for h in HORIZONS},
+                     "jobs": {n: [x["id"] for x in L] for n, L in S.items()}, "takes": old.get("takes", [])}, indent=1)); print(f"wrote {f}"); return
     for name, kind, env, dep in R:
         L = S.setdefault(name, []); last = int(env["OLMOE3_STEPS"]); ce = {k: v for x in L for k, v in x.get("ce", {}).items()}
         done = str(last) in ce and (kind == "decay" or last in ckpt(name)); x = L[-1] if L else {}
