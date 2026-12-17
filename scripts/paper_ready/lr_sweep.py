@@ -11,7 +11,7 @@ ended early (runs resume from their own folder, on any node count), and prints t
   python3 scripts/paper_ready/lr_sweep.py --submit            # one pass: submit / re-submit
   python3 scripts/paper_ready/lr_sweep.py --submit --only trunk_lr3e-4 --nodes 8
 """
-import argparse, json, re, subprocess, sys, time
+import argparse, calendar, fcntl, json, re, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,10 +56,14 @@ def refresh(x):
     ended = bool(st) and all(s.get("finalized") for s in st)
     if x["state"] == "running" or ended:
         log = [j for j in jobs if j["status"].get("started") and str(j.get("execution", {}).get("replicaRank") or j.get("replicaRank") or 0) == "0"] or jobs
-        txt = re.sub(r"\x1b\[[0-9;]*m", "", beaker("job", "logs", log[-1]["id"]) or "")
+        txt = re.sub(r"\x1b\[[0-9;]*m", "", beaker("job", "logs", log[-1]["id"], *(["--since", x["since"]] if x.get("since") else [])) or "")
+        stamps = re.findall(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", txt, re.M)
         for m in re.finditer(r"HELDOUT (\{.*?\})", txt): d = json.loads(m.group(1)); x.setdefault("ce", {})[str(d["step"])] = d
         x["ckpt"] = sorted({int(s) for s in re.findall(r"Saving checkpoint for step (\d+) to(?:(?!Saving checkpoint).)*?Checkpoint saved", txt, re.S)} | set(x.get("ckpt", [])))
         p = re.findall(r"\[step=(\d+)/\d+", txt); x["step"] = int(p[-1]) if p else x.get("step"); t = re.findall(r"throughput/device/TPS[^=]*=([\d,.]+)", txt)
+        # next time, read from 10 minutes before the end of this log (long enough to see a whole checkpoint save)
+        if stamps: x["since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(calendar.timegm(time.strptime(stamps[-1], "%Y-%m-%dT%H:%M:%S")) - 600))
+        l = re.findall(r"train/CE loss=([\d.]+)", txt); x["loss"] = float(l[-1]) if l else x.get("loss")
         if t: x["tps"] = float(t[-1].replace(",", ""))
         if ended: x["tail"] = "\n".join(txt.splitlines()[-40:])
     if ended: x["state"] = "ended"; x["exit"] = [s.get("exitCode") for s in st]; x["final"] = True
@@ -68,7 +72,7 @@ def refresh(x):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on run names"); ap.add_argument("--nodes", type=int, choices=[4, 8])
-    a = ap.parse_args(); STATE.parent.mkdir(parents=True, exist_ok=True); S = json.loads(STATE.read_text()) if STATE.exists() else {}
+    a = ap.parse_args(); STATE.parent.mkdir(parents=True, exist_ok=True); lock = open(STATE.with_suffix(".lock"), "w"); fcntl.flock(lock, fcntl.LOCK_EX); S = json.loads(STATE.read_text()) if STATE.exists() else {}
     R = list(runs())
     for name, *_ in R:
         for x in S.get(name, []): refresh(x)
@@ -90,7 +94,7 @@ def main():
             if not m: sys.exit(f"{name}: {r.stdout}{r.stderr}")
             L.append({"id": m.group(1), "nodes": n, "state": "queued"}); STATE.write_text(json.dumps(S, indent=1)); status = f"submitted on {n} node(s): https://beaker.org/ex/{m.group(1)}"
         info = f"step {x['step']:,}/{last:,} " if x.get("step") and not done else ""
-        info += f"{x['tps'] * 8 * x['nodes'] / 1e6:.2f}M tok/s " if x.get("tps") and status == "running" else ""
+        info += f"{x['tps'] * 8 * x['nodes'] / 1e6:.2f}M tok/s loss {x.get('loss')} " if x.get("tps") and status == "running" else ""
         print(f"{name:22s} {status:30s} {info}" + " ".join(f"{int(k):,}:{v['val']:.4f}/{v['report']:.4f}" for k, v in sorted(ce.items(), key=lambda y: int(y[0]))))
 
 
