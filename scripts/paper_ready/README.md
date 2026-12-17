@@ -8,6 +8,9 @@ and LR decay. Its docstring lists every difference from `scripts/sparse_experts/
    decayed LR per length gives the trend that sets the LR of the 130B runs. LRs are compared by the CE after decay on `val` (8,000 held-out
    instances); `report` is a disjoint sample of the same size for reporting.
 
+2. **130B baseline** (`std512_130b_lr4.5e-4`, launched by the same driver): LR 4.5e-4, the middle of the sweep's extrapolations (3.5e-4 to 5.3e-4), last 10%
+   decayed to 0. Saved under `paper_ready/baseline/`, with permanent checkpoints at 10, 20, 30, 50, 70, 100 and 117B tokens and at the end.
+
 ```bash
 bash scripts/paper_ready/lr_sweep.sh            # status
 bash scripts/paper_ready/lr_sweep.sh --submit   # submit what can run, re-submit what ended early (commit + push first)

@@ -2,6 +2,7 @@
 """LR x training-length sweep of the paper-ready 275M standard MoE 512e (tiny275m.py): what LR should a 130B run use?
 
   trunks   constant LR {3e-4, 6e-4, 1.2e-3, 2.4e-3} from scratch to step 54,932 (28.8B tokens), checkpoints at the branch steps; 4.8e-3 to 7.2B only
+  baseline the 130B run at the LR the sweep points to, last 10% decayed (saved under paper_ready/baseline/)
   decays   from each trunk, 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (the decay is the last 10% of that length), scored at the end
 Launch config (hardcoded below) and state live here, so one command is the whole sweep. It is idempotent: it submits what can run, re-submits what
 ended early (runs resume from their own folder, on any node count), and prints the score of everything finished. Progress is read from the job logs
@@ -26,8 +27,11 @@ BRANCH = {h: s - DECAY[h] for h, s in HORIZONS.items()}                         
 IMAGE = "akshitab/olmo-core-tch2130cu129-sm80-2026-09-11"                        # torch 2.13 + flash-attn 2, which OLMo-core main's KDA kernel needs
 ENV = {"PYTHONPATH": "external/OLMo-core-v3/src", "GANTRY_INSTALL_CMD": "uv pip install --system --break-system-packages -e 'external/OLMo-core-v3[beaker,wandb,fla]' wandb==0.24.0",
        "OLMO_CORE_VERSION": "3.0.0", "OLMOE3_SAVE_ROOT": SAVE, "OLMOE3_EMO": "0", "OLMOE3_LB_WEIGHT": "0.01", "OLMOE3_WEIGHT_DECAY": "0.1", "OLMOE3_WANDB_TAGS": "lr_sweep"}
-NODES = {"trunk": 4, "decay": 4}   # 1 and 2 nodes run out of memory (8 and 4 sequences per H100)
+NODES = {"trunk": 4, "decay": 4, "baseline": 8}   # 1 and 2 nodes run out of memory (8 and 4 sequences per H100)
 MAX_LAUNCHES = 12
+# The 130B baseline at the LR the sweep points to (extrapolations range from 3.5e-4 to 5.3e-4; 4.5e-4 is the middle in log LR), last 10% decayed to 0.
+# Permanent checkpoints at 10, 20, 30, 50, 70 and 100B tokens (constant LR), before the decay (117B) and at the end.
+BASE_STEPS = -(-130 * 10**9 // BATCH); BASE_DECAY = round(BASE_STEPS / 10); BASE_FIXED = [*(round(b * 1e9 / BATCH) for b in (10, 20, 30, 50, 70, 100)), BASE_STEPS - BASE_DECAY]
 
 
 def runs():
@@ -38,6 +42,8 @@ def runs():
         for lr in [x for x in LRS if h in LENGTHS[x]]:
             yield f"decay_lr{lr}_{h}b", "decay", {"OLMOE3_LR": lr, "OLMOE3_STEPS": HORIZONS[h], "OLMOE3_DECAY_STEPS": DECAY[h], "OLMOE3_KEEP_FINAL": 0,
                 "OLMOE3_LOAD_PATH": f"{SAVE}/trunk_lr{lr}/step{BRANCH[h]}"}, (f"trunk_lr{lr}", BRANCH[h])
+    yield "std512_130b_lr4.5e-4", "baseline", {"OLMOE3_LR": "4.5e-4", "OLMOE3_STEPS": BASE_STEPS, "OLMOE3_DECAY_STEPS": BASE_DECAY, "OLMOE3_FIXED_STEPS": ",".join(map(str, BASE_FIXED)),
+        "OLMOE3_SAVE_ROOT": f"{W}/baseline", "OLMOE3_WANDB_TAGS": "baseline"}, None
 
 
 def beaker(*args):
@@ -97,7 +103,7 @@ def main():
         if a.submit and status in ("ready", "ended early") and (not a.only or re.search(a.only, name)):
             n = a.nodes or NODES[kind]; e = {**ENV, **env, "OLMOE3_RANK_MB": 8 // n}
             r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/launch.py"), "--name", f"paper-{name}-{time.strftime('%m%d%H%M%S')}", "--nodes", str(n), "--torchrun", "--image", IMAGE,
-                                "--min-runtime", "8h" if kind == "trunk" else "4h", *[y for k, v in e.items() for y in ("--env", f"{k}={v}")], "--",
+                                "--min-runtime", "4h" if kind == "decay" else "8h", *[y for k, v in e.items() for y in ("--env", f"{k}={v}")], "--",
                                 "python", "scripts/paper_ready/tiny275m.py", "train", name, "ai2/jupiter"], capture_output=True, text=True)
             m = re.search(r"beaker.org/ex/(\w+)", r.stdout)
             if not m: sys.exit(f"{name}: {r.stdout}{r.stderr}")

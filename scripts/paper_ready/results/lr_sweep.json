@@ -259,24 +259,72 @@
   },
   "32": {
    "3e-4": {
-    "start": null,
-    "resumed": null,
-    "end": null
+    "start": {
+     "step": 54932,
+     "val": 2.354058871265034,
+     "report": 2.3022844770224498
+    },
+    "resumed": {
+     "step": 54932,
+     "val": 2.354058857086565,
+     "report": 2.302286811902917
+    },
+    "end": {
+     "step": 61036,
+     "val": 2.2468991469698767,
+     "report": 2.19587721270712
+    }
    },
    "6e-4": {
-    "start": null,
-    "resumed": null,
-    "end": null
+    "start": {
+     "step": 54932,
+     "val": 2.3792273221873015,
+     "report": 2.327652469684796
+    },
+    "resumed": {
+     "step": 54932,
+     "val": 2.379230518306088,
+     "report": 2.327652870836327
+    },
+    "end": {
+     "step": 61036,
+     "val": 2.237767404618918,
+     "report": 2.1867487868830793
+    }
    },
    "1.2e-3": {
-    "start": null,
-    "resumed": null,
-    "end": null
+    "start": {
+     "step": 54932,
+     "val": 2.427720360134693,
+     "report": 2.3753364470054663
+    },
+    "resumed": {
+     "step": 54932,
+     "val": 2.4277202608447808,
+     "report": 2.375336442383789
+    },
+    "end": {
+     "step": 61036,
+     "val": 2.239671866102142,
+     "report": 2.188277190106608
+    }
    },
    "2.4e-3": {
-    "start": null,
-    "resumed": null,
-    "end": null
+    "start": {
+     "step": 54932,
+     "val": 2.514773869539717,
+     "report": 2.462875507956389
+    },
+    "resumed": {
+     "step": 54932,
+     "val": 2.514773906357799,
+     "report": 2.4628742687836724
+    },
+    "end": {
+     "step": 61036,
+     "val": 2.2666677253340004,
+     "report": 2.2153346452736637
+    }
    }
   }
  },
@@ -340,7 +388,24 @@
   ],
   "decay_lr2.4e-3_16b": [
    "01MA23HMR6PEX58SMX7KK9A4N5"
+  ],
+  "decay_lr3e-4_32b": [
+   "01MA2BV9A1V9C7ZMK6RWF229MA"
+  ],
+  "decay_lr6e-4_32b": [
+   "01MA2C6KAE6B79VT6A5ATY6S04"
+  ],
+  "decay_lr1.2e-3_32b": [
+   "01MA2D8E1JA880D47D7Z8Z5513"
+  ],
+  "decay_lr2.4e-3_32b": [
+   "01MA2C6NJPEK5GBNV12K7AW8S8"
   ]
  },
- "takes": []
+ "takes": [
+  "<b>Result: the best LR falls with length, but not as one clean power law.</b> It is 2.2e-3, 1.3e-3, 9.7e-4 and 7.5e-4 at 4B, 8B, 16B and 32B. The fall slows down: the exponent between neighbouring lengths is &minus;0.74, &minus;0.42, &minus;0.36. A line fitted to the first three lengths predicts 6.2e-4 at 32B, against 7.5e-4 measured. The 2,000-step warmup is 26% of the 4B run and 3% of the 32B one, which may be part of why the shortest length stands apart (not tested).",
+  "<b>LR for 130B: 4.5e-4.</b> Extrapolating gives 3.5e-4 from all four lengths, 4.3e-4 without 4B and 4.5e-4 from the last two; fitting a cubic instead of a parabola at each length, or using the reporting set, moves these by up to about 25% (full range 3.5e-4 to 5.3e-4). 4.5e-4 is the middle of that range in log LR. If the true optimum is anywhere in the range, the curves measured at 8B to 32B put the cost of the miss below 0.002 nats.",
+  "<b>The LR has to be judged after the decay.</b> At 32B the undecayed models rank 3e-4 first by 0.025; after the decay 6e-4 and 1.2e-3 both beat it.",
+  "Each setting is one training run, so run-to-run variation is not measured; the estimates rest on the curves being smooth."
+ ]
 }

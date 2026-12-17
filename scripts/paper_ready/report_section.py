@@ -58,6 +58,7 @@ def section(card, table, line_chart, chart_css=""):
             "without sweeping at 130B?</p><p>Standard MoE 512e. One constant-LR trunk per LR; from each, a 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (4.8e-3: 4B and 8B only). Every length is a complete run of its own: "
             "the decay is the last 10% of that length. Scored by mean CE on 8,000 held-out 8,192-token instances used only for tuning; a disjoint set of the same size is kept for reporting.</p>")
     if n < tot: body += f"<p><b>In progress: {n} of {tot} decayed runs are finished.</b></p>"
+    for p in R.get("takes", []): body += f"<p>{p}</p>"
     if A["len"]:
         xs = [math.log2(float(l)) for l in R["lrs"]]; S = []
         for h, v in A["len"].items(): S.append({"name": f"{h}B tokens", "y": [round(1000 * (dict(v["pts"])[float(l)] - v["best"][1]), 2) if float(l) in dict(v["pts"]) else None for l in R["lrs"]], "color": SHADES[h]})
@@ -66,7 +67,7 @@ def section(card, table, line_chart, chart_css=""):
         toks = [v["tok"] for v in A["len"].values()] + [TARGET]; best = {t: l for t, l in A["ok"]}
         body += line_chart([math.log(t) for t in toks], [{"name": "best decayed LR", "y": [1e4 * best[t] if t in best else None for t in toks], "color": "#257de0"},
                            {"name": f"fit, LR ~ tokens^{A['slope']:.2f}", "y": [1e4 * A["f"](t) for t in toks], "dashed": True, "color": "#666666"}],
-                           title="Best LR against training length", y_label="LR (units of 1e-4)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=620, H=340, yfmt="{:.1f}")
+                           title="Best LR against training length", y_label="LR (units of 1e-4, log scale)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=620, H=340, yfmt="{:.0f}", logticks=[3, 4, 6, 8, 12, 16, 24])
     rows = []
     for h in R["horizons"]:
         v = A["len"].get(h); b = v["best"] if v else None
@@ -74,7 +75,6 @@ def section(card, table, line_chart, chart_css=""):
     body += "<h4>After the decay (held-out CE, tuning set)</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]], "best LR (quadratic)", "CE there"], rows)
     body += "<h4>Just before the decay, same runs</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]]], [[f"{h}B", *[f4((R["decay"][h].get(l, {}).get("start") or {}).get("val")) for l in R["lrs"]]] for h in R["horizons"]])
     body += "<h4>After the decay, reporting set</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]]], [[f"{h}B", *[f4((R["decay"][h].get(l, {}).get("end") or {}).get("report")) for l in R["lrs"]]] for h in R["horizons"]])
-    for p in R.get("takes", []): body += f"<p>{p}</p>"
     out.append(card("results", "1. Learning rate against training length", chart_css + body))
     return "".join(out)
 

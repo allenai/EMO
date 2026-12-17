@@ -826,7 +826,7 @@ show(location.hash && document.getElementById(location.hash.slice(1)) ? location
 _LC_COLORS = ["#2563eb", "#dc2626", "#059669", "#7c3aed", "#d97706", "#0891b2"]
 
 
-def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through the 10B tokens", xfmt=lambda v: f"{v:.0f}%", W=480, H=280, xlabels=None, shade=None, yrange=None, fs=1.0, legend_on=True, yfmt="{:.2f}"):
+def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through the 10B tokens", xfmt=lambda v: f"{v:.0f}%", W=480, H=280, xlabels=None, shade=None, yrange=None, fs=1.0, legend_on=True, yfmt="{:.2f}", logticks=None):
     """Interactive line chart (inline SVG; hovering shows every series' value at the nearest x).
     xs: x values; series: dicts(name, y=list with None for missing, dashed=False, const=False (horizontal reference line), color);
     xlabels: explicit tick labels; shade=(x_from, label) tints the plot area from x_from rightwards (e.g. a finetuning stage);
@@ -838,10 +838,11 @@ def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through 
     if not ys: return ""
     ymin, ymax = min(ys), max(ys); pad = max(0.02, 0.08 * (ymax - ymin)); ymin -= pad; ymax += pad
     if yrange: ymin, ymax = yrange   # shared axis across panels
+    if logticks: ymin, ymax = min(ys) / 1.12, max(ys) * 1.12   # log y axis with these ticks
     xmin, xmax = min(xs), max(xs)
     if xmax == xmin: xmax = xmin + 1
     X = lambda v: x0 + (v - xmin) / (xmax - xmin) * pw
-    Y = lambda v: y0 + (ymax - v) / (ymax - ymin) * ph
+    Y = (lambda v: y0 + math.log(ymax / v) / math.log(ymax / ymin) * ph) if logticks else (lambda v: y0 + (ymax - v) / (ymax - ymin) * ph)
     labels = xlabels or [xfmt(v) for v in xs]
     g = [f'<svg viewBox="0 0 {W} {H}" width="{W}" height="{H}">']
     for band in ([shade] if shade and not isinstance(shade, list) else (shade or [])):
@@ -854,9 +855,10 @@ def line_chart(xs, series, *, title="", y_label="CE", x_label="progress through 
     step = (ymax - ymin) / 4
     mag = 10 ** math.floor(math.log10(step)); step = math.ceil(step / mag) * mag
     t = math.ceil(ymin / step) * step
-    while t <= ymax:
+    ticks = [v for v in logticks if ymin <= v <= ymax] if logticks else []
+    while not logticks and t <= ymax: ticks.append(t); t += step
+    for t in ticks:
         g.append(f'<line x1="{x0}" x2="{x0+pw}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="#e5e7eb"/><text x="{x0-6*fs:.1f}" y="{Y(t)+4*fs:.1f}" font-size="{F(11)}" text-anchor="end" fill="#475569">{yfmt.format(t)}</text>')
-        t += step
     for v, lab in zip(xs, labels):
         g.append(f'<text x="{X(v):.1f}" y="{y0+ph+16*fs:.1f}" font-size="{F(11)}" text-anchor="middle" fill="#475569">{lab}</text>')
     g.append(f'<line x1="{x0}" x2="{x0+pw}" y1="{y0+ph}" y2="{y0+ph}" stroke="#94a3b8"/><line x1="{x0}" x2="{x0}" y1="{y0}" y2="{y0+ph}" stroke="#94a3b8"/>')
