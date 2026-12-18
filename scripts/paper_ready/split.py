@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Split training on the paper-ready model: EMO with 20% random-pool documents ("mix20"), joint to 10B tokens, then K = 4 sub-models to 130B.
+
+  joint     emo_mix20_130b_lr4.5e-4 (launched by lr_sweep.py): the start model (its 10B checkpoint, step 19,073) and, continued to 130B, the joint baseline
+  cut       every MoE layer's 512 experts into 4 random groups of 128 (layer 0 is dense and is copied); everything else is copied to each sub-model
+  sub<g>    sub-model g trains its own quarter of the stream between 10B and 117B (51,022 steps of 64 x 8,192 tokens each, so the four together
+            see what the joint model sees), constant LR, EMO mix20 with pools of 16..128 experts, top-16
+  then two ways to spend the last 10% (13B tokens, stream steps 223,160..247,956) on the LR decay to 0:
+    split decay    each sub-model decays on its own quarter of those tokens (6,199 steps); the four are merged at the end and scored
+    merged decay   the four are merged at 117B and the merged model decays over all of them (24,796 steps)
+A variant is one LR for the sub-models after the split (the joint phase is always 4.5e-4); "lr4.5e-4" keeps the joint LR.
+
+Like lr_sweep.py: idempotent, state in claude_outputs/paper_ready/split.json, progress read from the job logs. Checkpoint surgery (split_tools.py) runs
+as small CPU jobs through scripts/remote/weka.py. Commit and push before submitting.
+  python3 scripts/paper_ready/split.py [--submit] [--only <regex>]
+"""
+import argparse, fcntl, json, re, subprocess, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import lr_sweep as L
+
+ROOT = L.ROOT; STATE = ROOT / "claude_outputs/paper_ready/split.json"
+K, JOINT, JOINT_STEP = 4, "emo_mix20_130b_lr4.5e-4", 19073
+END, DECAY = L.BASE_STEPS, L.BASE_DECAY; PRE_END = END - DECAY                      # 247,956 / 24,796 / 223,160
+N_PRE = [-(-(PRE_END - JOINT_STEP) // K)] * (K - 1); N_PRE.append(PRE_END - JOINT_STEP - sum(N_PRE))   # 51,022 x 3 + 51,021
+A = [JOINT_STEP + sum(N_PRE[:g]) for g in range(K)]                               # where sub-model g starts in the stream
+N_DEC = DECAY // K; D = [PRE_END + g * N_DEC for g in range(K)]; assert N_DEC * K == DECAY
+R = f"{L.W}/split/mix20_k4"; RL = "paper_ready/split/mix20_k4"                     # on the workers / relative to /root/EMO in the CPU jobs
+TOOLS = "paper_ready/tools_venv/bin/python scripts/paper_ready/split_tools.py"
+EMO = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": "split,mix20_k4"}
+VARIANTS = ["4.5e-4"]                                                             # sub-model LRs
+
+
+def steps():
+    """(name, kind, spec, deps). kind tool: spec = shell command for a CPU job; train: spec = env. deps: names that must be DONE first."""
+    slices = " && ".join(f"{TOOLS} slice --src paper_ready/baseline/{JOINT}/step{JOINT_STEP} --groups {RL}/groups.json --group {g} --step {A[g]} --out {RL}/start/g{g}" for g in range(K))
+    yield "cut", "tool", f"{TOOLS} partition --k {K} --seed 0 --out {RL}/groups.json && {slices}", [f"joint:{JOINT_STEP}"]
+    for lr in VARIANTS:
+        v = f"lr{lr}"; run = lambda n: f"mix20_k4_{v}_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{R}/runs"}; sub = {**e, "OLMOE3_NUM_EXPERTS": 512 // K}
+        for g in range(K):
+            yield run(f"sub{g}"), "train", {**sub, "OLMOE3_STEPS": A[g] + N_PRE[g], "OLMOE3_LOAD_PATH": f"{R}/start/g{g}/step{A[g]}"}, ["cut"]
+        pre = [f"{RL}/runs/{run(f'sub{g}')}/step{A[g] + N_PRE[g]}" for g in range(K)]; subs = [run(f"sub{g}") for g in range(K)]
+        yield run("to_decay"), "tool", " && ".join([f"{TOOLS} pin --src {pre[g]} --step {D[g]} --out {RL}/{v}/decay_start/g{g}" for g in range(K)] + [
+            f"{TOOLS} merge {' '.join('--src ' + p for p in pre)} --groups {RL}/groups.json --step {PRE_END} --out {RL}/{v}/merged_117b"]), subs
+        for g in range(K):
+            yield run(f"sub{g}_decay"), "train", {**sub, "OLMOE3_STEPS": D[g] + N_DEC, "OLMOE3_DECAY_STEPS": N_DEC, "OLMOE3_LOAD_PATH": f"{R}/{v}/decay_start/g{g}/step{D[g]}"}, [run("to_decay")]
+        yield run("merged_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{R}/{v}/merged_117b/step{PRE_END}"}, [run("to_decay")]
+        dec = [f"{RL}/runs/{run(f'sub{g}_decay')}/step{D[g] + N_DEC}" for g in range(K)]
+        yield run("merge_decayed"), "tool", f"{TOOLS} merge {' '.join('--src ' + p for p in dec)} --groups {RL}/groups.json --step {END} --out {RL}/{v}/merged_split_decay", [run(f"sub{g}_decay") for g in range(K)]
+        # scores the merge of the four decayed sub-models: no steps left to train
+        yield run("split_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/merged_split_decay/step{END}"}, [run("merge_decayed")]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on step names"); a = ap.parse_args()
+    lock = open(STATE.with_suffix(".lock"), "w"); fcntl.flock(lock, fcntl.LOCK_EX); S = json.loads(STATE.read_text()) if STATE.exists() else {}
+    save = lambda: STATE.write_text(json.dumps(S, indent=1))
+    J = json.loads(L.STATE.read_text()).get(JOINT, []) if L.STATE.exists() else []; done = {f"joint:{c}" for x in J for c in x.get("ckpt", [])}
+    for name, kind, spec, deps in steps():
+        X = S.setdefault(name, []); status = info = ""
+        if kind == "train":
+            for x in X: L.refresh(x)
+            save(); last = int(spec["OLMOE3_STEPS"]); ce = {k: v for x in X for k, v in x.get("ce", {}).items()}; x = X[-1] if X else {}
+            saved = str(spec.get("OLMOE3_KEEP_FINAL", 1)) == "0" or last in {c for y in X for c in y.get("ckpt", [])}
+            if str(last) in ce and saved: status = "DONE"
+            elif x.get("state") in ("queued", "running"): status = x["state"]
+            elif len(X) >= L.MAX_LAUNCHES: status = f"STOPPED after {len(X)} launches"
+            info = (f"step {x['step']:,}/{last:,} " if x.get("step") and status != "DONE" else "") + " ".join(f"{int(k):,}:{v['val']:.4f}/{v['report']:.4f}" for k, v in sorted(ce.items(), key=lambda y: int(y[0])))
+        else:
+            status = "DONE" if any(x.get("ok") for x in X) else f"STOPPED: failed {len(X)} times" if len(X) >= 2 else ""
+        if not status: status = "waiting" if not set(deps) <= done else ("ended early" if X else "ready")
+        if status == "DONE": done.add(name)
+        if a.submit and status in ("ready", "ended early") and (not a.only or re.search(a.only, name)):
+            if kind == "tool":
+                X.append({"t": time.strftime("%FT%TZ", time.gmtime())}); save()
+                r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/weka.py"), "run", "--write", "--timeout", "3h", f"set -e; git pull -q --ff-only origin ryanyxw/emo_extend; {spec}"], capture_output=True, text=True)
+                X[-1].update(ok=r.returncode == 0, tail=(r.stdout + r.stderr)[-1500:]); save(); status = "DONE" if r.returncode == 0 else "FAILED (see split.json)"
+                if r.returncode == 0: done.add(name)
+            else:
+                e = {**L.ENV, **spec, "OLMOE3_RANK_MB": 2}
+                r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/launch.py"), "--name", f"paper-{name}-{time.strftime('%m%d%H%M%S')}", "--nodes", "4", "--torchrun", "--image", L.IMAGE,
+                                    "--min-runtime", "8h" if "DECAY" not in "".join(spec) and int(spec["OLMOE3_STEPS"]) != END else "4h", *[y for k, v in e.items() for y in ("--env", f"{k}={v}")], "--",
+                                    "python", "scripts/paper_ready/tiny275m.py", "train", name, "ai2/jupiter"], capture_output=True, text=True)
+                m = re.search(r"beaker.org/ex/(\w+)", r.stdout)
+                if not m: sys.exit(f"{name}: {r.stdout}{r.stderr}")
+                X.append({"id": m.group(1), "nodes": 4, "state": "queued"}); save(); status = f"submitted: https://beaker.org/ex/{m.group(1)}"
+        print(f"{name:34s} {status:30s} {info}")
+
+
+if __name__ == "__main__":
+    main()
