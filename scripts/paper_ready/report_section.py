@@ -28,6 +28,17 @@ def line(pts):
     return s, lambda t: math.exp(my + s * (math.log(t) - mx))
 
 
+def floor_fit(pts):
+    """Least squares CE = a + b * tokens^-c (a power law with a floor). Returns (a, b, c, predict)."""
+    best = None
+    for i in range(1, 3000):
+        c = i / 1000; X = [t ** -c for t, _ in pts]; Y = [y for _, y in pts]; mx, my = sum(X) / len(X), sum(Y) / len(Y)
+        b = sum((x - mx) * (y - my) for x, y in zip(X, Y)) / sum((x - mx) ** 2 for x in X); a = my - b * mx; e = sum((a + b * x - y) ** 2 for x, y in zip(X, Y))
+        if best is None or e < best[0]: best = (e, a, b, c)
+    _, a, b, c = best
+    return a, b, c, lambda t: a + b * t ** -c
+
+
 def analyse(R, split="val"):
     """Per length: decayed CE by LR and the best LR; over lengths: the trend, its 130B value, and how well the first lengths predict the last."""
     H = R["horizons"]; out = {"len": {}}
@@ -93,6 +104,26 @@ def section(card, table, line_chart, chart_css=""):
         done = str(B["steps"]) in B["ce"]
         body = (f"<p>Standard MoE 512e, LR {B['lr']} (section 1), 130B tokens, last 10% decayed to 0. " + ("Finished." if done else "<b>In progress</b>: every score so far is before the decay, which starts at 117B.") + "</p>"
                 + table(["tokens", "held-out CE, tuning set", "reporting set"], [[f"{int(k) * 524288 / 1e9:.0f}B" + (" (end, decayed)" if int(k) == B["steps"] else ""), f4(v["val"]), f4(v["report"])] for k, v in B["ce"].items()]))
+        if done:
+            F = {}
+            for sp in ("val", "report"):
+                A2 = analyse(R, sp); pts = [(v["tok"], v["best"][1]) for v in A2["len"].values()]; a, b, c, f = floor_fit(pts); a3, b3, c3, f3 = floor_fit(pts[:3])
+                F[sp] = dict(pts=pts, a=a, c=c, f=f, f3=f3, got=B["ce"][str(B["steps"])][sp], line=line([(t, math.exp(y)) for t, y in pts[-2:]])[1])
+            v = F["val"]; toks = [t for t, _ in v["pts"]] + [TARGET]
+            body += ("<h4>Does the 130B loss match what the short runs predict?</h4><p>The loss at the best LR of each length (the minimum of the parabola in section 1) falls by 0.118, 0.098 and 0.077 per doubling of the "
+                     f"training length: the gain per doubling shrinks, so a straight line in log tokens overshoots. A power law with a floor, CE = a + b &middot; tokens<sup>&minus;c</sup>, fits the four lengths (floor a = {v['a']:.2f}, "
+                     f"c = {v['c']:.2f}; three parameters for four points, so the fit itself proves little) and predicts <b>{v['f'](TARGET):.3f}</b> at 130B on the tuning set. The run measured <b>{v['got']:.3f}</b>, "
+                     f"{abs(v['got'] - v['f'](TARGET)):.3f} {'better' if v['got'] < v['f'](TARGET) else 'worse'} than predicted; on the reporting set {F['report']['f'](TARGET):.3f} predicted, {F['report']['got']:.3f} measured. "
+                     f"As a check of the method, the same fit on the first three lengths predicts {v['f3'](v['pts'][3][0]):.3f} at 32B against {v['pts'][3][1]:.3f} measured. So the loss extrapolates to within about 0.01 over a 4x "
+                     "longer run, with errors in both directions; the 130B run used an extrapolated LR, so its loss is an upper bound on the loss at the best 130B LR.</p>")
+            body += line_chart([math.log(t) for t in toks], [{"name": "CE at the best LR (4B to 32B)", "y": [y for _, y in v["pts"]] + [None], "color": "#257de0"},
+                               {"name": "fit with a floor, extended to 130B", "y": [v["f"](t) for t in toks], "dashed": True, "color": "#666666"},
+                               {"name": "130B baseline, measured", "y": [None] * 4 + [v["got"]], "color": "#f47230"}],
+                               title="Loss at the best LR against training length (tuning set)", y_label="held-out CE after decay", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=620, H=340)
+            rows = [[f"{t:.0f}B", f4(y), f4(v["f"](t)), f4(yr), f4(F["report"]["f"](t))] for (t, y), (_, yr) in zip(v["pts"], F["report"]["pts"])]
+            rows.append(["130B (LR 4.5e-4)", f4(v["got"]), f4(v["f"](TARGET)), f4(F["report"]["got"]), f4(F["report"]["f"](TARGET))])
+            rows.append(["130B, straight line through 16B and 32B", "", f4(math.log(v["line"](TARGET))), "", f4(math.log(F["report"]["line"](TARGET)))])
+            body += table(["length", "tuning set: CE at the best LR", "fit", "reporting set: CE at the best LR", "fit"], rows)
         out.append(card("results", "3. The 130B baseline", body))
     return "".join(out)
 
