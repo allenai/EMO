@@ -95,7 +95,8 @@ if not (LR > 0 and STEPS > WARMUP and 0 <= DECAY <= STEPS - WARMUP):
 DATA_ROOT = env("OLMOE3_DATA_ROOT", "s3://ai2-llm")
 SAVE_ROOT = env("OLMOE3_SAVE_ROOT", "/weka/oe-training-default/ryanwang/EMO/paper_ready")
 WORK_DIR = env("OLMOE3_WORK_DIR", "/weka/oe-training-default/ryanwang/dataset-cache")
-# 8,000-instance samples of the training stream at ~300B tokens, beyond every run here: "val" for choosing hyperparameters, "report" for reporting
+# samples of the training stream at ~300B tokens, beyond every run here: "val" (6,808 instances) for choosing hyperparameters, "report" (7,993) for reporting.
+# Their source mix differs (val has 108 math and no "other" instances; report 800 and 493), so their CE levels differ by about 0.05
 SAMPLES = "/weka/oe-training-default/ryanwang/EMO/sparse_experts/olmoe3_routing"
 HELDOUT = {"val": f"{SAMPLES}/sample_8k_300b_val.npz", "report": f"{SAMPLES}/sample_8k_300b.npz"}
 

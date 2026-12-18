@@ -56,7 +56,7 @@ def section(card, table, line_chart, chart_css=""):
     n = sum(1 for h in R["horizons"] for l in R["lrs"] if R["decay"][h].get(l, {}).get("end")); tot = sum(len(d) for d in R["decay"].values())
     body = ("<p><b>Question:</b> which constant LR gives the best model after its decay, how does that LR move with training length, and is the trend clean enough to read off the LR of a 130B run "
             "without sweeping at 130B?</p><p>Standard MoE 512e. One constant-LR trunk per LR; from each, a 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (4.8e-3: 4B and 8B only). Every length is a complete run of its own: "
-            "the decay is the last 10% of that length. Scored by mean CE on 8,000 held-out 8,192-token instances used only for tuning; a disjoint set of the same size is kept for reporting.</p>")
+            "the decay is the last 10% of that length. Scored by mean CE on a tuning set of 6,808 held-out 8,192-token instances; a disjoint reporting set of 7,993 is kept for reporting. Every model scores about 0.05 lower on the reporting set because the two sets have a different source mix (reporting: 4,000 web, 1,500 pdf, 1,200 code, 800 math, 493 other; tuning: 4,000 web, 1,500 pdf, 1,200 code, 108 math, no other), so compare models within one set, never across the two.</p>")
     if n < tot: body += f"<p><b>In progress: {n} of {tot} decayed runs are finished.</b></p>"
     for p in R.get("takes", []): body += f"<p>{p}</p>"
     if A["len"]:

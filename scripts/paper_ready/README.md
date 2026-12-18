@@ -5,8 +5,8 @@ and LR decay. Its docstring lists every difference from `scripts/sparse_experts/
 `external/OLMo-core-v3`; the older experiments keep `external/OLMo-core`.
 
 1. **LR sweep** (`lr_sweep.sh`): standard MoE, one constant-LR trunk per LR, a 10% linear decay to 0 ending at 4B / 8B / 16B / 32B tokens from each. The best
-   decayed LR per length gives the trend that sets the LR of the 130B runs. LRs are compared by the CE after decay on `val` (8,000 held-out
-   instances); `report` is a disjoint sample of the same size for reporting.
+   decayed LR per length gives the trend that sets the LR of the 130B runs. LRs are compared by the CE after decay on `val` (6,808 held-out
+   instances); `report` is a disjoint sample of 7,993 with a different source mix (about 0.05 lower CE), for reporting.
 
 2. **130B baseline** (`std512_130b_lr4.5e-4`, launched by the same driver): LR 4.5e-4, the middle of the sweep's extrapolations (3.5e-4 to 5.3e-4), last 10%
    decayed to 0. Saved under `paper_ready/baseline/`, with permanent checkpoints at 10, 20, 30, 50, 70, 100 and 117B tokens and at the end.
