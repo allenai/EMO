@@ -11,7 +11,7 @@ tensors with one row per routed expert are, in every MoE layer, `routed_experts.
              of the sub-models, Adam moments included; the per-tensor step counters take the largest
   pin        the same model, with the trainer state moved to another stream position
 Every output is a resumable step dir `<out>/step<S>`: its trainer state is the source's with step counter and data position set to S, so the run
-that loads it reads the training stream from batch S on (callback state is dropped). Needs torch only.
+that loads it reads the training stream from batch S on (callback state is dropped). Needs torch and olmo_core (external/OLMo-core-v3).
 
   python split_tools.py partition --k 4 --seed 0 --out groups.json
   python split_tools.py slice --src <step dir> --groups groups.json --group 0 --step 19073 --out <dir>
@@ -37,10 +37,13 @@ def expert_layer(key):
 
 
 def load(step_dir):
-    from torch.distributed.checkpoint.state_dict_loader import _load_state_dict_from_keys
-    sd = _load_state_dict_from_keys(checkpoint_id=str(Path(step_dir) / "model_and_optim"))
-    assert any(k.startswith("module.") for k in sd), list(sd)[:5]
-    return sd
+    """Every tensor of the checkpoint. The optimizer's two rolling windows (recent losses and gradient norms, used to skip outlier steps) are not
+    tensors and are left out, as in the earlier experiments: the run that loads the result starts them empty."""
+    from olmo_core.distributed.checkpoint import get_checkpoint_metadata, load_keys
+    d = str(Path(step_dir) / "model_and_optim"); meta = get_checkpoint_metadata(d).state_dict_metadata
+    keys = [k for k in meta if k.startswith("module.")]; other = [k for k in meta if not k.startswith("module.")]
+    assert keys and all(k.startswith("__moe_skip_step") for k in other), other
+    return dict(zip(keys, (t.clone() for t in load_keys(d, keys))))
 
 
 def write(sd, src, out, step, ranks=64):
@@ -91,7 +94,6 @@ def main():
             for g, v in enumerate(vs): ids = torch.tensor(groups[str(l)][g]); full[ids] = v.view(len(ids), per); seen[ids] = True
             assert bool(seen.all()), key
             out[key] = full.reshape(-1); n += 1
-        elif not torch.is_tensor(v0): out[key] = v0   # the optimizer's rolling loss / gradient-norm windows: the first sub-model's
         elif KEY.match(key) and key.endswith(".step") or v0.dim() == 0: out[key] = torch.stack(vs).max()
         elif all(torch.equal(v0, v) for v in vs[1:]): out[key] = v0
         else: out[key] = torch.stack([v.float() for v in vs]).mean(0).to(v0.dtype)
