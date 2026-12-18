@@ -131,9 +131,11 @@ class HeldoutCE(Callback):
     def post_step(self):
         if self.step in self.steps and self.step != self.trainer.max_steps: self.run()
 
-    def post_train(self): self.run()
+    def post_train(self):
+        if self.step != getattr(self, "_measured", None): self.run()   # a run that only scores a checkpoint (OLMOE3_STEPS = its step) has measured it at the start
 
     def run(self):
+        self._measured = self.step
         tm, dev, rank, world = self.trainer.train_module, get_default_device(), get_rank(), get_world_size()
         res = {"step": self.step, "tokens": self.trainer.global_train_tokens_seen, "lr": LR, "decay_steps": DECAY, "final_step": STEPS}
         for name, path in self.paths.items():
