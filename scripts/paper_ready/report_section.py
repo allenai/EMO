@@ -8,6 +8,7 @@ import json, math
 from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parent / "results/lr_sweep.json"
+SPLIT = Path(__file__).resolve().parent / "results/split.json"
 SHADES = {"4": "#84b9f3", "8": "#338ced", "16": "#1b64be", "32": "#0e3d7e"}   # training length is ordered: one hue, light to dark
 TARGET = 130.0   # B tokens
 
@@ -125,7 +126,43 @@ def section(card, table, line_chart, chart_css=""):
             rows.append(["130B, straight line through 16B and 32B", "", f4(math.log(v["line"](TARGET))), "", f4(math.log(F["report"]["line"](TARGET)))])
             body += table(["length", "tuning set: CE at the best LR", "fit", "reporting set: CE at the best LR", "fit"], rows)
         out.append(card("results", "3. The 130B baseline", body))
+    out.append(split_card(card, table, line_chart, B))
     return "".join(out)
+
+
+def split_card(card, table, line_chart, B):
+    """Section 4: the 4-way split of mixed-pool EMO and its two decay variants (results/split.json, from `split.py --export`)."""
+    if not SPLIT.exists(): return ""
+    P = json.loads(SPLIT.read_text()); tok = lambda step: int(step) * 524288 / 1e9; f4 = lambda d, k="val": "&ndash;" if not d else f"{d[k]:.4f}"
+    steps = sorted({int(k) for k in (B or {}).get("ce", {})} | {int(k) for k in P["joint"]} | {P["split_step"], P["pre_end"], P["end"]}); col = lambda d: [d.get(st) for st in steps]
+    mean = lambda L, k="val": sum(x[k] for x in L) / len(L) if L and all(L) else None
+    std = {int(k): v for k, v in (B or {}).get("ce", {}).items()}; joint = {int(k): v for k, v in P["joint"].items()}; body = ""
+    body += ("<p><b>Question:</b> if the model is split into sub-models that train separately, how much is lost against joint training, and how should the final LR decay be done?</p>"
+             f"<p>Mixed-pool EMO 512e (20% of training documents get a random expert pool), same recipe and LR 4.5e-4 as the baseline. Joint until 10B tokens. Then the 512 experts of every MoE layer are "
+             f"partitioned at random into {P['k']} groups of {512 // P['k']}, and each sub-model (one group plus a copy of everything else) trains alone on its own quarter of the stream, so the four together consume the same "
+             "tokens as one joint run. Two ways to decay over the last 10% (117B to 130B): <b>split decay</b>, each sub-model decays on its own quarter of those tokens and the four are merged at the end; "
+             "<b>merged decay</b>, the four are merged at 117B and the merged model decays. Merging puts each expert back in its place and averages everything else. "
+             "All scores use every expert the scored model has, on the tuning set.</p>")
+    for p in P.get("takes", []): body += f"<p>{p}</p>"
+    for lr, V in P["variants"].items():
+        pre, dec = mean([x["pre"] for x in V["sub"]]), mean([x["decayed"] for x in V["sub"]]); v = lambda d: d["val"] if d else None
+        S = [{"name": "standard MoE, joint", "y": [v(x) for x in col(std)], "color": "#257de0"}, {"name": "EMO mix20, joint", "y": [v(x) for x in col(joint)], "color": "#f47230"},
+             {"name": f"one sub-model alone (mean of {P['k']})", "y": [{P["split_step"]: mean([x["start"] for x in V["sub"]]), P["pre_end"]: pre, P["end"]: dec}.get(st) for st in steps], "color": "#00b894", "gap": True},
+             {"name": "merged, then merged decay", "y": [{P["split_step"]: v(joint.get(P["split_step"])), P["pre_end"]: v(V["merged_pre"]), P["end"]: v(V["merged_decay"])}.get(st) for st in steps], "color": "#f2a600", "gap": True},
+             {"name": "split decay, then merged", "y": [{P["pre_end"]: v(V["merged_pre"]) if V["split_decay"] else None, P["end"]: v(V["split_decay"])}.get(st) for st in steps], "color": "#ee7fac", "gap": True}]
+        body += line_chart([tok(st) for st in steps], S, title=f"Held-out CE through training, sub-model LR {lr} (tuning set)", y_label="held-out CE", x_label="tokens trained, all sub-models together (B)",
+                           xlabels=[f"{tok(st):.0f}" for st in steps], W=760, H=400)
+        body += ("<p style='font-size:12px;color:#666'>Split models are scored only at 10B, 117B and 130B; their lines join those points and say nothing about the path between. "
+                 "A missing point or line is a run that has not finished.</p>")
+        rows = [["standard MoE, joint", "512", f4(std.get(P["split_step"])), f4(std.get(P["pre_end"])), f4(std.get(P["end"])), f4(std.get(P["end"]), "report")],
+                ["EMO mix20, joint", "512", f4(joint.get(P["split_step"])), f4(joint.get(P["pre_end"])), f4(joint.get(P["end"])), f4(joint.get(P["end"]), "report")]]
+        rows += [[f"sub-model {g} alone", str(512 // P["k"]), f4(x["start"]), f4(x["pre"]), f4(x["decayed"]), f4(x["decayed"], "report")] for g, x in enumerate(V["sub"])]
+        rows += [["merged, merged decay", "512", f4(joint.get(P["split_step"])), f4(V["merged_pre"]), f4(V["merged_decay"]), f4(V["merged_decay"], "report")],
+                 ["merged, split decay", "512", f4(joint.get(P["split_step"])), f4(V["merged_pre"]), f4(V["split_decay"]), f4(V["split_decay"], "report")]]
+        body += table(["model", "experts", "10B (the split)", "117B, before decay", "130B, after decay", "130B, reporting set"], rows)
+        body += ("<p style='font-size:12px;color:#666'>Sub-model rows: 10B is the sub-model right after the cut; each then trains on 26.75B tokens of its own before decay and 3.25B during it. "
+                 "The merged rows at 10B are the joint model, which is what the four sub-models are cut from.</p>")
+    return card("results", "4. Split training of mixed-pool EMO (in progress)" if not all(V["merged_decay"] and V["split_decay"] for V in P["variants"].values()) or str(P["end"]) not in P["joint"] else "4. Split training of mixed-pool EMO", body)
 
 
 if __name__ == "__main__":

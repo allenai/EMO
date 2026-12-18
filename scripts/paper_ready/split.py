@@ -54,10 +54,22 @@ def steps():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on step names"); a = ap.parse_args()
+    ap.add_argument("--submit", action="store_true"); ap.add_argument("--only", help="regex on step names")
+    ap.add_argument("--export", action="store_true", help="write the scores to results/split.json, an input of report_section.py"); a = ap.parse_args()
     lock = open(STATE.with_suffix(".lock"), "w"); fcntl.flock(lock, fcntl.LOCK_EX); S = json.loads(STATE.read_text()) if STATE.exists() else {}
     save = lambda: STATE.write_text(json.dumps(S, indent=1))
     J = json.loads(L.STATE.read_text()).get(JOINT, []) if L.STATE.exists() else []; done = {f"joint:{c}" for x in J for c in x.get("ckpt", [])}
+    if a.export:
+        pick = lambda d: {k: d[k] for k in ("val", "report")} if d else None; ce = lambda n, step: pick(next((x["ce"][str(step)] for x in S.get(n, []) if str(step) in x.get("ce", {})), None))
+        V = {}
+        for lr in VARIANTS:
+            run = lambda n: f"mix20_k4_lr{lr}_{n}"
+            V[lr] = {"sub": [{"start": ce(run(f"sub{g}"), A[g]), "pre": ce(run(f"sub{g}"), A[g] + N_PRE[g]), "decayed": ce(run(f"sub{g}_decay"), D[g] + N_DEC)} for g in range(K)],
+                     "merged_pre": ce(run("merged_decay"), PRE_END), "merged_decay": ce(run("merged_decay"), END), "split_decay": ce(run("split_decay"), END)}
+        f = Path(__file__).parent / "results/split.json"; old = json.loads(f.read_text()) if f.exists() else {}
+        f.write_text(json.dumps({"k": K, "split_step": JOINT_STEP, "pre_end": PRE_END, "end": END, "variants": V,
+                                 "joint": {k: pick(v) for k, v in sorted(((k, v) for x in J for k, v in x.get("ce", {}).items()), key=lambda y: int(y[0]))},
+                                 "jobs": {n: [x["id"] for x in X if "id" in x] for n, X in S.items()}, "takes": old.get("takes", [])}, indent=1)); print(f"wrote {f}"); return
     for name, kind, spec, deps in steps():
         X = S.setdefault(name, []); status = info = ""
         if kind == "train":

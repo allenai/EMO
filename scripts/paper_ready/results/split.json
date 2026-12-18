@@ -1,0 +1,121 @@
+{
+ "k": 4,
+ "split_step": 19073,
+ "pre_end": 223160,
+ "end": 247956,
+ "variants": {
+  "4.5e-4": {
+   "sub": [
+    {
+     "start": {
+      "val": 2.858017379684998,
+      "report": 2.8046509370749804
+     },
+     "pre": {
+      "val": 2.4508947306862443,
+      "report": 2.399021541607222
+     },
+     "decayed": {
+      "val": 2.3409083455604005,
+      "report": 2.288992228621719
+     }
+    },
+    {
+     "start": {
+      "val": 2.855969308649658,
+      "report": 2.804530988130004
+     },
+     "pre": {
+      "val": 2.4499209536126294,
+      "report": 2.3982386254550985
+     },
+     "decayed": {
+      "val": 2.340441335673193,
+      "report": 2.2886113073133196
+     }
+    },
+    {
+     "start": {
+      "val": 2.8616909025511634,
+      "report": 2.8104603946498794
+     },
+     "pre": {
+      "val": 2.450324480358233,
+      "report": 2.3983055489877536
+     },
+     "decayed": {
+      "val": 2.3410884265907046,
+      "report": 2.288902452197161
+     }
+    },
+    {
+     "start": {
+      "val": 2.8624139845646623,
+      "report": 2.8050264325961374
+     },
+     "pre": {
+      "val": 2.449795755816527,
+      "report": 2.3972060973488087
+     },
+     "decayed": null
+    }
+   ],
+   "merged_pre": {
+    "val": 2.3880118191676596,
+    "report": 2.335597136899092
+   },
+   "merged_decay": null,
+   "split_decay": null
+  }
+ },
+ "joint": {
+  "19073": {
+   "val": 2.518211753974619,
+   "report": 2.4660203202008297
+  },
+  "38147": {
+   "val": 2.432145548967197,
+   "report": 2.3803914472749854
+  },
+  "57220": {
+   "val": 2.39446384403786,
+   "report": 2.3431352824038103
+  }
+ },
+ "jobs": {
+  "cut": [],
+  "mix20_k4_lr4.5e-4_sub0": [
+   "01MA56GHE3WKPX2R14R63Q41T5"
+  ],
+  "mix20_k4_lr4.5e-4_sub1": [
+   "01MA56GKXXZ46PB190R3D2136B"
+  ],
+  "mix20_k4_lr4.5e-4_sub2": [
+   "01MA56GPAX2VNPQCGYBGR0Z5TK"
+  ],
+  "mix20_k4_lr4.5e-4_sub3": [
+   "01MA56GRTEB7JSEBNFMFSS6VQ6"
+  ],
+  "mix20_k4_lr4.5e-4_to_decay": [],
+  "mix20_k4_lr4.5e-4_sub0_decay": [
+   "01MA5M917PBG4KCHWD81BJDSYB"
+  ],
+  "mix20_k4_lr4.5e-4_sub1_decay": [
+   "01MA5M95Q8EQH2J2777HS8EA1H"
+  ],
+  "mix20_k4_lr4.5e-4_sub2_decay": [
+   "01MA5M998TKMHWD0ACPV61SEFC"
+  ],
+  "mix20_k4_lr4.5e-4_sub3_decay": [
+   "01MA5M9BKBKWSWGV1DFSQQE7RM"
+  ],
+  "mix20_k4_lr4.5e-4_merged_decay": [
+   "01MA5M9DYHSJ3TYYKS93XKJVDV"
+  ],
+  "mix20_k4_lr4.5e-4_merge_decayed": [],
+  "mix20_k4_lr4.5e-4_split_decay": []
+ },
+ "takes": [
+  "<b>Preliminary (decays still running).</b> At 117B, before any decay, the merged split model scores 2.388 against 2.271 for the jointly trained standard MoE: 0.117 behind, about where the joint EMO run was at 30B. Merging gains 0.06 over a single sub-model (2.450). The joint EMO mix20 run, the fair reference for the cost of the split itself, has only reached 30B; it is 0.03 behind the standard MoE so far. A sub-model's own decay lowers its CE by 0.110 (2.450 to 2.341)."
+ ]
+}
