@@ -10,6 +10,8 @@ and LR decay. Its docstring lists every difference from `scripts/sparse_experts/
 
 2. **130B baseline** (`std512_130b_lr4.5e-4`, launched by the same driver): LR 4.5e-4, the middle of the sweep's extrapolations (3.5e-4 to 5.3e-4), last 10%
    decayed to 0. Saved under `paper_ready/baseline/`, with permanent checkpoints at 10, 20, 30, 50, 70, 100 and 117B tokens and at the end.
+3. **Load-balancing weight** (`lb<w>_trunk`, `lb<w>_decay_{8,16}b`, same driver): weight 0, 0.001 and 0.1 against the recipe's 0.01, at LR 1.2e-3, trained from
+   scratch and decayed at 8B and 16B. Saved under `paper_ready/lb_sweep/`.
 
 ```bash
 bash scripts/paper_ready/lr_sweep.sh            # status

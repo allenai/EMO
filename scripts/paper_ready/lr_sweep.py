@@ -3,6 +3,7 @@
 
   trunks   constant LR {3e-4, 6e-4, 1.2e-3, 2.4e-3} from scratch to step 54,932 (28.8B tokens), checkpoints at the branch steps; 4.8e-3 to 7.2B only
   baseline the 130B run at the LR the sweep points to, last 10% decayed (saved under paper_ready/baseline/)
+  lb       load-balancing weight {0, 0.001, 0.1} instead of 0.01, at LR 1.2e-3, decayed at 8B and 16B (saved under paper_ready/lb_sweep/)
   decays   from each trunk, 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (the decay is the last 10% of that length), scored at the end
 Launch config (hardcoded below) and state live here, so one command is the whole sweep. It is idempotent: it submits what can run, re-submits what
 ended early (runs resume from their own folder, on any node count), and prints the score of everything finished. Progress is read from the job logs
@@ -29,6 +30,7 @@ ENV = {"PYTHONPATH": "external/OLMo-core-v3/src", "GANTRY_INSTALL_CMD": "uv pip 
        "OLMO_CORE_VERSION": "3.0.0", "OLMOE3_SAVE_ROOT": SAVE, "OLMOE3_EMO": "0", "OLMOE3_LB_WEIGHT": "0.01", "OLMOE3_WEIGHT_DECAY": "0.1", "OLMOE3_WANDB_TAGS": "lr_sweep"}
 NODES = {"trunk": 4, "decay": 4, "baseline": 8}   # 1 and 2 nodes run out of memory (8 and 4 sequences per H100)
 MAX_LAUNCHES = 12
+LB_WEIGHTS, LB_LR = ["0", "0.001", "0.1"], "1.2e-3"   # the recipe (and every run above) uses 0.01
 # The 130B baseline at the LR the sweep points to (extrapolations range from 3.5e-4 to 5.3e-4; 4.5e-4 is the middle in log LR), last 10% decayed to 0.
 # Permanent checkpoints at 10, 20, 30, 50, 70 and 100B tokens (constant LR), before the decay (117B) and at the end.
 BASE_STEPS = -(-130 * 10**9 // BATCH); BASE_DECAY = round(BASE_STEPS / 10); BASE_FIXED = [*(round(b * 1e9 / BATCH) for b in (10, 20, 30, 50, 70, 100)), BASE_STEPS - BASE_DECAY]
@@ -42,6 +44,14 @@ def runs():
         for lr in [x for x in LRS if h in LENGTHS[x]]:
             yield f"decay_lr{lr}_{h}b", "decay", {"OLMOE3_LR": lr, "OLMOE3_STEPS": HORIZONS[h], "OLMOE3_DECAY_STEPS": DECAY[h], "OLMOE3_KEEP_FINAL": 0,
                 "OLMOE3_LOAD_PATH": f"{SAVE}/trunk_lr{lr}/step{BRANCH[h]}"}, (f"trunk_lr{lr}", BRANCH[h])
+    # Load-balancing weight ablation: the 16B recipe at LR 1.2e-3 (the best grid LR at 8B and 16B) with the weight changed from scratch; the reference
+    # (weight 0.01) is trunk_lr1.2e-3 and its 8B / 16B decays above.
+    for w in LB_WEIGHTS:
+        e = {"OLMOE3_LR": LB_LR, "OLMOE3_LB_WEIGHT": w, "OLMOE3_SAVE_ROOT": f"{W}/lb_sweep", "OLMOE3_WANDB_TAGS": "lb_sweep"}
+        yield f"lb{w}_trunk", "trunk", {**e, "OLMOE3_STEPS": BRANCH[16], "OLMOE3_FIXED_STEPS": f"{BRANCH[8]},{BRANCH[16]}"}, None
+        for h in (8, 16):
+            yield f"lb{w}_decay_{h}b", "decay", {**e, "OLMOE3_STEPS": HORIZONS[h], "OLMOE3_DECAY_STEPS": DECAY[h], "OLMOE3_KEEP_FINAL": 0,
+                "OLMOE3_LOAD_PATH": f"{W}/lb_sweep/lb{w}_trunk/step{BRANCH[h]}"}, (f"lb{w}_trunk", BRANCH[h])
     yield "std512_130b_lr4.5e-4", "baseline", {"OLMOE3_LR": "4.5e-4", "OLMOE3_STEPS": BASE_STEPS, "OLMOE3_DECAY_STEPS": BASE_DECAY, "OLMOE3_FIXED_STEPS": ",".join(map(str, BASE_FIXED)),
         "OLMOE3_SAVE_ROOT": f"{W}/baseline", "OLMOE3_WANDB_TAGS": "baseline"}, None
 
