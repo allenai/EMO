@@ -76,6 +76,24 @@ def section(card, table, line_chart, chart_css=""):
     body += "<h4>Just before the decay, same runs</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]]], [[f"{h}B", *[f4((R["decay"][h].get(l, {}).get("start") or {}).get("val")) for l in R["lrs"]]] for h in R["horizons"]])
     body += "<h4>After the decay, reporting set</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]]], [[f"{h}B", *[f4((R["decay"][h].get(l, {}).get("end") or {}).get("report")) for l in R["lrs"]]] for h in R["horizons"]])
     out.append(card("results", "1. Learning rate against training length", chart_css + body))
+    L = R.get("lb")
+    if L and any(v[h]["end"] for v in L["weights"].values() for h in v):
+        ws = sorted(L["weights"], key=float); g = lambda w, h, k, sp="val": (L["weights"][w][h].get(k) or {}).get(sp)
+        body = (f"<p><b>Question:</b> is the load-balancing weight of 0.01 right for this model, and what does balancing buy?</p><p>Standard MoE 512e at LR {L['lr']}, trained from scratch with each weight "
+                "(global balancing throughout; weight 0 = no balancing loss), decayed and scored at 8B and 16B exactly as in section 1.</p>")
+        for p in R.get("lb_takes", []): body += f"<p>{p}</p>"
+        base = {h: g("0.01", h, "end") for h in ("8", "16")}
+        body += line_chart(list(range(len(ws))), [{"name": f"{h}B tokens", "y": [None if g(w, h, "end") is None else round(1000 * (g(w, h, "end") - base[h]), 2) for w in ws], "color": SHADES[h]} for h in ("8", "16")],
+                           title="Held-out CE after decay, relative to weight 0.01", y_label="CE minus CE at 0.01 (0.001 nats)", x_label="load-balancing weight", xlabels=ws, W=620, H=320, yfmt="{:.0f}")
+        body += table(["weight", "8B, after decay", "16B, after decay", "8B, before decay", "16B, before decay", "16B after decay, reporting set"],
+                      [[w + (" (recipe)" if w == "0.01" else ""), f4(g(w, "8", "end")), f4(g(w, "16", "end")), f4(g(w, "8", "start")), f4(g(w, "16", "start")), f4(g(w, "16", "end", "report"))] for w in ws])
+        out.append(card("results", "2. Load-balancing weight", body))
+    B = R.get("baseline")
+    if B and B["ce"]:
+        done = str(B["steps"]) in B["ce"]
+        body = (f"<p>Standard MoE 512e, LR {B['lr']} (section 1), 130B tokens, last 10% decayed to 0. " + ("Finished." if done else "<b>In progress</b>: every score so far is before the decay, which starts at 117B.") + "</p>"
+                + table(["tokens", "held-out CE, tuning set", "reporting set"], [[f"{int(k) * 524288 / 1e9:.0f}B" + (" (end, decayed)" if int(k) == B["steps"] else ""), f4(v["val"]), f4(v["report"])] for k, v in B["ce"].items()]))
+        out.append(card("results", "3. The 130B baseline", body))
     return "".join(out)
 
 

@@ -101,7 +101,10 @@ def main():
         f = Path(__file__).parent / "results/lr_sweep.json"; f.parent.mkdir(exist_ok=True); old = json.loads(f.read_text()) if f.exists() else {}
         f.write_text(json.dumps({"lrs": LRS, "horizons": {str(h): n for h, n in HORIZONS.items()}, "decay": {str(h): {lr: {"start": pick(ce.get(f"trunk_lr{lr}", {}).get(str(BRANCH[h]))),
                      "resumed": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(BRANCH[h]))), "end": pick(ce.get(f"decay_lr{lr}_{h}b", {}).get(str(HORIZONS[h])))} for lr in LRS if h in LENGTHS[lr]} for h in HORIZONS},
-                     "jobs": {n: [x["id"] for x in L] for n, L in S.items()}, "takes": old.get("takes", [])}, indent=1)); print(f"wrote {f}"); return
+                     "lb": {"lr": LB_LR, "weights": {w: {str(h): {"start": pick(ce.get(t, {}).get(str(BRANCH[h]))), "end": pick(ce.get(d.format(h), {}).get(str(HORIZONS[h])))} for h in (8, 16)}
+                            for w, t, d in [("0.01", f"trunk_lr{LB_LR}", f"decay_lr{LB_LR}_{{}}b"), *((w, f"lb{w}_trunk", f"lb{w}_decay_{{}}b") for w in LB_WEIGHTS)]}},
+                     "baseline": {"lr": "4.5e-4", "steps": BASE_STEPS, "ce": {k: pick(v) for k, v in sorted(ce.get("std512_130b_lr4.5e-4", {}).items(), key=lambda y: int(y[0]))}},
+                     "jobs": {n: [x["id"] for x in L] for n, L in S.items()}, "takes": old.get("takes", []), "lb_takes": old.get("lb_takes", [])}, indent=1)); print(f"wrote {f}"); return
     for name, kind, env, dep in R:
         L = S.setdefault(name, []); last = int(env["OLMOE3_STEPS"]); ce = {k: v for x in L for k, v in x.get("ce", {}).items()}
         done = str(last) in ce and (kind == "decay" or last in ckpt(name)); x = L[-1] if L else {}

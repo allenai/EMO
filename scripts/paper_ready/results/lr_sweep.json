@@ -328,6 +328,146 @@
    }
   }
  },
+ "lb": {
+  "lr": "1.2e-3",
+  "weights": {
+   "0.01": {
+    "8": {
+     "start": {
+      "step": 13733,
+      "val": 2.558379287337941,
+      "report": 2.506527109481453
+     },
+     "end": {
+      "step": 15259,
+      "val": 2.412665201999301,
+      "report": 2.3607026831990523
+     }
+    },
+    "16": {
+     "start": {
+      "step": 27466,
+      "val": 2.4799370155679514,
+      "report": 2.427790770004263
+     },
+     "end": {
+      "step": 30518,
+      "val": 2.3154650055398154,
+      "report": 2.263653875601724
+     }
+    }
+   },
+   "0": {
+    "8": {
+     "start": {
+      "step": 13733,
+      "val": 2.565593178655164,
+      "report": 2.5134103337010503
+     },
+     "end": {
+      "step": 15259,
+      "val": 2.421990939188135,
+      "report": 2.370039226271549
+     }
+    },
+    "16": {
+     "start": {
+      "step": 27466,
+      "val": 2.491109195461957,
+      "report": 2.4392378371914383
+     },
+     "end": {
+      "step": 30518,
+      "val": 2.3276784251095477,
+      "report": 2.2760737835765172
+     }
+    }
+   },
+   "0.001": {
+    "8": {
+     "start": {
+      "step": 13733,
+      "val": 2.561067414580063,
+      "report": 2.5094794913616902
+     },
+     "end": {
+      "step": 15259,
+      "val": 2.414795750872784,
+      "report": 2.3630663764577973
+     }
+    },
+    "16": {
+     "start": {
+      "step": 27466,
+      "val": 2.4844228759590443,
+      "report": 2.432487132043401
+     },
+     "end": {
+      "step": 30518,
+      "val": 2.3179254851335833,
+      "report": 2.266147996178018
+     }
+    }
+   },
+   "0.1": {
+    "8": {
+     "start": {
+      "step": 13733,
+      "val": 2.558992700332446,
+      "report": 2.507073549812548
+     },
+     "end": {
+      "step": 15259,
+      "val": 2.416322081244649,
+      "report": 2.3648446089695954
+     }
+    },
+    "16": {
+     "start": {
+      "step": 27466,
+      "val": 2.4856667370539327,
+      "report": 2.434200011014724
+     },
+     "end": {
+      "step": 30518,
+      "val": 2.3231575367925608,
+      "report": 2.271951211017719
+     }
+    }
+   }
+  }
+ },
+ "baseline": {
+  "lr": "4.5e-4",
+  "steps": 247956,
+  "ce": {
+   "19073": {
+    "step": 19073,
+    "val": 2.490252690461487,
+    "report": 2.438334435544148
+   },
+   "38147": {
+    "step": 38147,
+    "val": 2.400514041983098,
+    "report": 2.3490053031349647
+   },
+   "57220": {
+    "step": 57220,
+    "val": 2.3618656859559093,
+    "report": 2.310128315614833
+   },
+   "95367": {
+    "step": 95367,
+    "val": 2.323024126525875,
+    "report": 2.2715488563362176
+   },
+   "133514": {
+    "step": 133514,
+    "val": 2.300569455197984,
+    "report": 2.24870250717201
+   }
+  }
+ },
  "jobs": {
   "trunk_lr3e-4": [
    "01MA1T0A3G9P0JGV6CKSDYP53D"
@@ -400,6 +540,37 @@
   ],
   "decay_lr2.4e-3_32b": [
    "01MA2C6NJPEK5GBNV12K7AW8S8"
+  ],
+  "std512_130b_lr4.5e-4": [
+   "01MA2FYVJ3CGJR138X7YS5F9V7",
+   "01MA3D4J4R3M3E2AEAWWRD09VN"
+  ],
+  "lb0_trunk": [
+   "01MA3BCCW0S7X7FVCGQA6DBW52"
+  ],
+  "lb0_decay_8b": [
+   "01MA3G9EE8Y1JPV66E94FKGP0S"
+  ],
+  "lb0_decay_16b": [
+   "01MA3MH05CN844H69FJB59GFD4"
+  ],
+  "lb0.001_trunk": [
+   "01MA3BCFV42ZFZ35M1CR8HFXED"
+  ],
+  "lb0.001_decay_8b": [
+   "01MA3GMRXK52T9EX1P67ZPH0ZT"
+  ],
+  "lb0.001_decay_16b": [
+   "01MA3N1WGM6HC517ZJHQBMZCQ9"
+  ],
+  "lb0.1_trunk": [
+   "01MA3BCJ23N9BB1M39RBWESA2G"
+  ],
+  "lb0.1_decay_8b": [
+   "01MA3HWCTNEV0YF2F853MDAXSQ"
+  ],
+  "lb0.1_decay_16b": [
+   "01MA3P96TY5128SDSTDV52FGB7"
   ]
  },
  "takes": [
@@ -407,5 +578,9 @@
   "<b>LR for 130B: 4.5e-4.</b> Extrapolating gives 3.5e-4 from all four lengths, 4.3e-4 without 4B and 4.5e-4 from the last two; fitting a cubic instead of a parabola at each length, or using the reporting set, moves these by up to about 25% (full range 3.5e-4 to 5.3e-4). 4.5e-4 is the middle of that range in log LR. If the true optimum is anywhere in the range, the curves measured at 8B to 32B put the cost of the miss below 0.002 nats.",
   "<b>The LR has to be judged after the decay.</b> At 32B the undecayed models rank 3e-4 first by 0.025; after the decay 6e-4 and 1.2e-3 both beat it.",
   "Each setting is one training run, so run-to-run variation is not measured; the estimates rest on the curves being smooth."
+ ],
+ "lb_takes": [
+  "<b>Result: 0.01 is the best of the four at both lengths, and the weight matters little.</b> After the decay at 16B, removing the loss costs 0.012 (2.328 vs 2.316), a tenth of the weight (0.001) costs 0.002 and ten times the weight (0.1) costs 0.008; at 8B the same order holds with 0.009, 0.002 and 0.004. One training run per weight, so differences of a few thousandths are not established; the recipe's 0.01 stays.",
+  "Only CE was measured here; how evenly the experts are used at each weight was not."
  ]
 }
