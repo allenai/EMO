@@ -23,7 +23,9 @@ Env:
   OLMOE3_KEEP_FINAL     1 (default) saves the last step; 0 for decay runs that only report their score
   OLMOE3_HARD_STOP      stop here without changing the schedule (smoke tests)
   OLMOE3_EVAL_STEPS     extra steps at which the held-out CE is measured (always measured at the start of a branched run and at the end)
-  OLMOE3_EMO            1 = EMO document pools (16..512 experts, uniform size); 0 (default) = standard routing
+  OLMOE3_EMO            1 = EMO document pools (16..all experts, uniform size); 0 (default) = standard routing
+  OLMOE3_EMO_RANDOM_FRAC  with EMO: this fraction of the training documents gets a uniformly random pool instead of the relevance pool (0.2 = "mix20"; default 0)
+  OLMOE3_NUM_EXPERTS    routed experts per MoE layer (default 512); 128 for a 4-way sub-model cut by split_tools.py. Top-k stays 16
   OLMOE3_LB_WEIGHT, OLMOE3_WEIGHT_DECAY   default 0.01, 0.1
   OLMOE3_NUM_NODES, OLMOE3_NUM_GPUS, OLMOE3_RANK_MB
 """
@@ -73,7 +75,7 @@ ints = lambda name: [int(x) for x in env(name, "").split(",") if x]
 # ---- model: the ladder's 275m geometry -------------------------------------------------------------------------------------------------------
 VOCAB_SIZE, EOS = 100_352, 100_257
 D_MODEL, N_LAYERS, N_HEADS, N_KV_HEADS, HEAD_DIM = 544, 16, 4, 2, 128
-NUM_EXPERTS, TOP_K, LATENT = 512, 16, D_MODEL // 2
+NUM_EXPERTS, TOP_K, LATENT = int(env("OLMOE3_NUM_EXPERTS", "512")), 16, D_MODEL // 2
 INIT_SEED, INIT_STD = 12536, 0.02
 FULL_ATTENTION_LAYERS = tuple(range(7, N_LAYERS, 8))
 EXPECTED_PARAMS = (279_993_216, 225_401_728, 3_582_638_976)   # active, active non-embedding, total: the ladder's own guard
@@ -86,6 +88,8 @@ LR, STEPS, DECAY = float(env("OLMOE3_LR", "nan")), int(env("OLMOE3_STEPS", "0"))
 LOAD_PATH, HARD_STOP = env("OLMOE3_LOAD_PATH") or None, int(env("OLMOE3_HARD_STOP", "0")) or None
 FIXED_STEPS, EVAL_STEPS = ints("OLMOE3_FIXED_STEPS"), ints("OLMOE3_EVAL_STEPS")
 KEEP_FINAL, EMO = env("OLMOE3_KEEP_FINAL", "1") == "1", env("OLMOE3_EMO", "0") == "1"
+EMO_RANDOM_FRAC = float(env("OLMOE3_EMO_RANDOM_FRAC", "0"))
+if not (0 <= EMO_RANDOM_FRAC < 1) or (EMO_RANDOM_FRAC and not EMO): raise SystemExit(f"OLMOE3_EMO_RANDOM_FRAC={EMO_RANDOM_FRAC} needs OLMOE3_EMO=1 and a value in [0, 1)")
 LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
 NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
 if NODES * GPUS * RANK_MB != BATCH_SEQS:
@@ -164,6 +168,37 @@ class CheckSetup(Callback):
         log.info(f"SETUP OK: {emb[0]} wd 0, {len(wd) - 1} other tensors wd {WEIGHT_DECAY}, {len(kda)} KDA decay tensors FP32, start step {self.step}")
 
 
+def install_random_pools(frac: float) -> None:
+    """EMO "mix" pools, as in scripts/sparse_experts/olmoe3_275m.py: in training a Bernoulli(frac) subset of the documents gets a uniformly random pool
+    of d experts (d drawn as always) instead of the d experts with the largest summed router score. EmoRouterV2.forward keeps each document's top-d of
+    ops.doc_sum_scatter(scores, segment_ids); the router module gets its own view of ops whose doc_sum_scatter returns, for the chosen documents, the
+    per-document sum of uniform noise (constant within a document, exchangeable over experts). Eval is unchanged."""
+    import types
+    import olmo_core.nn.moe.v2.emo_router as emo_router_mod
+    import olmo_core.ops.moe as ops_mod
+    from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+    assert not os.environ.get("OLMO_PROFILE_EMO_DOCUMENT_POOL"), "the profiled pool path bypasses doc_sum_scatter"
+    state = {"training": False}; real = ops_mod.doc_sum_scatter
+
+    def doc_sum_scatter(per_token: torch.Tensor, segment_ids: torch.Tensor) -> torch.Tensor:
+        if not state["training"]: return real(per_token, segment_ids)
+        coin = (torch.rand(segment_ids.shape, device=segment_ids.device) < frac).gather(1, segment_ids)   # one draw per document
+        return torch.where(coin.unsqueeze(-1), real(torch.rand_like(per_token), segment_ids), real(per_token, segment_ids))
+
+    view = types.SimpleNamespace(**{k: v for k, v in vars(ops_mod).items() if not k.startswith("__")}); view.doc_sum_scatter = doc_sum_scatter
+    emo_router_mod.ops = view; orig = EmoRouterV2.forward
+
+    def forward(self, *args, **kwargs):
+        state["training"] = bool(self.training)
+        try: return orig(self, *args, **kwargs)
+        finally: state["training"] = False
+
+    EmoRouterV2.forward = forward
+
+
+if EMO_RANDOM_FRAC: install_random_pools(EMO_RANDOM_FRAC)
+
+
 def norm() -> LayerNormConfig: return LayerNormConfig(name=LayerNormType.rms, eps=1e-6, bias=False, dtype=DType.float32)
 
 
@@ -211,7 +246,7 @@ def build_model(common: CommonComponents) -> OLMoDDPModelConfig:
         recompute_all_blocks_by_chunk=False, recompute_each_block=False)
     model.validate()
     got = (model.num_active_params, model.num_active_non_embedding_params, model.num_params)
-    if got != EXPECTED_PARAMS: raise SystemExit(f"parameter counts {got} != the ladder's {EXPECTED_PARAMS}")
+    if NUM_EXPERTS == 512 and got != EXPECTED_PARAMS: raise SystemExit(f"parameter counts {got} != the ladder's {EXPECTED_PARAMS}")
     return model
 
 
@@ -242,7 +277,7 @@ def build_train_module(common: CommonComponents) -> OLMoDDPTrainModuleConfig:
 
 
 def build_trainer(common: CommonComponents) -> TrainerConfig:
-    tags = ["pretraining", "paper_ready", "tiny275m", "emo" if EMO else "std", "decay" if DECAY else "trunk", f"lr{LR:g}", *[t for t in env("OLMOE3_WANDB_TAGS", "").split(",") if t]]
+    tags = ["pretraining", "paper_ready", "tiny275m", ("emo" + (f"_mix{round(100 * EMO_RANDOM_FRAC)}" if EMO_RANDOM_FRAC else "")) if EMO else "std", f"experts{NUM_EXPERTS}", "decay" if DECAY else "trunk", f"lr{LR:g}", *[t for t in env("OLMOE3_WANDB_TAGS", "").split(",") if t]]
     t = TrainerConfig(
         load_strategy=LoadStrategy.always if LOAD_PATH else LoadStrategy.if_available, load_path=LOAD_PATH, save_folder=common.save_folder, work_dir=common.work_dir,
         save_overwrite=False, checkpointer=CheckpointerConfig(save_thread_count=3, load_thread_count=8, throttle_uploads=True), metrics_collect_interval=10,
@@ -270,7 +305,7 @@ class TrainCheckpointer(CheckpointerCallback):
 
 if __name__ == "__main__":
     if len(sys.argv) < 4: raise SystemExit(__doc__)
-    print(f"[tiny275m] lr={LR:g} steps={STEPS:,} ({STEPS * BATCH:,} tokens) decay_steps={DECAY} load={LOAD_PATH} emo={EMO} lb={LB_WEIGHT} wd={WEIGHT_DECAY} "
+    print(f"[tiny275m] lr={LR:g} steps={STEPS:,} ({STEPS * BATCH:,} tokens) decay_steps={DECAY} load={LOAD_PATH} emo={EMO} random_pools={EMO_RANDOM_FRAC} experts={NUM_EXPERTS} lb={LB_WEIGHT} wd={WEIGHT_DECAY} "
           f"nodes={NODES} gpus={GPUS} rank_mb={RANK_MB} fixed={FIXED_STEPS}", flush=True)
     main(config_builder=partial(build_config, global_batch_size=BATCH, max_sequence_length=SEQ_LEN, num_nodes=NODES, common_config_builder=build_common, data_config_builder=build_data,
                                 model_config_builder=build_model, train_module_config_builder=build_train_module, trainer_config_builder=build_trainer, include_default_evals=False, num_execution_units=1, process_group_timeout_seconds=3600))

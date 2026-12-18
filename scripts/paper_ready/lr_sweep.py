@@ -28,7 +28,7 @@ BRANCH = {h: s - DECAY[h] for h, s in HORIZONS.items()}                         
 IMAGE = "akshitab/olmo-core-tch2130cu129-sm80-2026-09-11"                        # torch 2.13 + flash-attn 2, which OLMo-core main's KDA kernel needs
 ENV = {"PYTHONPATH": "external/OLMo-core-v3/src", "GANTRY_INSTALL_CMD": "uv pip install --system --break-system-packages -e 'external/OLMo-core-v3[beaker,wandb,fla]' wandb==0.24.0",
        "OLMO_CORE_VERSION": "3.0.0", "OLMOE3_SAVE_ROOT": SAVE, "OLMOE3_EMO": "0", "OLMOE3_LB_WEIGHT": "0.01", "OLMOE3_WEIGHT_DECAY": "0.1", "OLMOE3_WANDB_TAGS": "lr_sweep"}
-NODES = {"trunk": 4, "decay": 4, "baseline": 8}   # 1 and 2 nodes run out of memory (8 and 4 sequences per H100)
+NODES = {"trunk": 4, "decay": 4, "baseline": 8, "joint": 4}   # 1 and 2 nodes run out of memory (8 and 4 sequences per H100)
 MAX_LAUNCHES = 12
 LB_WEIGHTS, LB_LR = ["0", "0.001", "0.1"], "1.2e-3"   # the recipe (and every run above) uses 0.01
 # The 130B baseline at the LR the sweep points to (extrapolations range from 3.5e-4 to 5.3e-4; 4.5e-4 is the middle in log LR), last 10% decayed to 0.
@@ -54,6 +54,9 @@ def runs():
                 "OLMOE3_LOAD_PATH": f"{W}/lb_sweep/lb{w}_trunk/step{BRANCH[h]}"}, (f"lb{w}_trunk", BRANCH[h])
     yield "std512_130b_lr4.5e-4", "baseline", {"OLMOE3_LR": "4.5e-4", "OLMOE3_STEPS": BASE_STEPS, "OLMOE3_DECAY_STEPS": BASE_DECAY, "OLMOE3_FIXED_STEPS": ",".join(map(str, BASE_FIXED)),
         "OLMOE3_SAVE_ROOT": f"{W}/baseline", "OLMOE3_WANDB_TAGS": "baseline"}, None
+    # EMO with 20% random-pool documents ("mix20"), joint to 130B at the same LR and decay: the start model of the split experiments (its 10B checkpoint) and their joint baseline
+    yield "emo_mix20_130b_lr4.5e-4", "joint", {"OLMOE3_LR": "4.5e-4", "OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_STEPS": BASE_STEPS, "OLMOE3_DECAY_STEPS": BASE_DECAY,
+        "OLMOE3_FIXED_STEPS": ",".join(map(str, BASE_FIXED)), "OLMOE3_SAVE_ROOT": f"{W}/baseline", "OLMOE3_WANDB_TAGS": "baseline"}, None
 
 
 def beaker(*args):
