@@ -81,6 +81,11 @@ def steps():
             yield run(f"lrs_merge{m}"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {m} --out {RL}/{v}/lrs/merged", [f"{run(f'curve_sub{g}')}:{A[g] + o}" for g in range(K)]
             for frm, peak in [("sub", lr)] + ([("joint", JOINT_LR)] if lr != JOINT_LR else []):
                 yield run(f"dec{frm}_{m}"), "train", {**e, "OLMOE3_LR": peak, "OLMOE3_STEPS": end, "OLMOE3_DECAY_STEPS": end - m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/lrs/merged/step{m}"}, [run(f"lrs_merge{m}")]
+    # The reference for those decays: the joint run decayed the same way from its own checkpoints at LRS_MID.
+    for m in LRS_MID:
+        end = round(m / 0.9)
+        yield f"mix20_joint_dec_{m}", "train", {**EMO, "OLMOE3_LR": JOINT_LR, "OLMOE3_SAVE_ROOT": f"{R}/runs", "OLMOE3_WANDB_TAGS": "split,mix20_k4,sub_lr", "OLMOE3_STEPS": end, "OLMOE3_DECAY_STEPS": end - m,
+                                                "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{L.W}/baseline/{JOINT}/step{m}"}, [f"joint:{m}"]
     # Sub-models that keep some MoE layers whole (all 512 experts in each sub-model, averaged at a merge like any shared tensor), as the earlier
     # experiments did with their first MoE layer. Same cut of the other layers, same stream quarters; merged scores at MID, then the merged decay.
     for tag, whole, lr in WHOLE:
