@@ -397,6 +397,406 @@
    }
   }
  },
+ "lrs": {
+  "joint_lr": "4.5e-4",
+  "lrs": [
+   "1.125e-4",
+   "2.25e-4",
+   "4.5e-4",
+   "9e-4",
+   "1.8e-3"
+  ],
+  "mid": [
+   38147,
+   57220,
+   95367
+  ],
+  "end": {
+   "38147": "42386",
+   "57220": "63578",
+   "95367": "105963"
+  },
+  "joint": {
+   "38147": {
+    "pre": {
+     "val": 2.4321455364112223,
+     "report": 2.3803914472749854
+    },
+    "end": {
+     "val": 2.3233644804877023,
+     "report": 2.271599264224903
+    }
+   },
+   "57220": {
+    "pre": {
+     "val": 2.394463698596873,
+     "report": 2.343137076363907
+    },
+    "end": {
+     "val": 2.277549294940452,
+     "report": 2.2258122354548644
+    }
+   },
+   "95367": {
+    "pre": {
+     "val": 2.358326790646317,
+     "report": 2.306444396376945
+    },
+    "end": {
+     "val": 2.2272030554324216,
+     "report": 2.175616334166351
+    }
+   }
+  },
+  "runs": {
+   "1.125e-4": {
+    "38147": {
+     "sub": {
+      "pre": {
+       "val": 2.4740719905908732,
+       "report": 2.4219568654785655
+      },
+      "end": {
+       "val": 2.3823686901748635,
+       "report": 2.330302791939807
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.47407158550667,
+       "report": 2.4219574411269185
+      },
+      "end": {
+       "val": 2.382476504081169,
+       "report": 2.3303616545797925
+      }
+     }
+    },
+    "57220": {
+     "sub": {
+      "pre": {
+       "val": 2.4543629295760314,
+       "report": 2.4019938528917537
+      },
+      "end": {
+       "val": 2.3585501977537566,
+       "report": 2.3065087438167975
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.454361541219564,
+       "report": 2.4019946123430223
+      },
+      "end": {
+       "val": 2.3591707367319796,
+       "report": 2.307221304385672
+      }
+     }
+    },
+    "95367": {
+     "sub": {
+      "pre": {
+       "val": 2.4279552409330627,
+       "report": 2.375491561564011
+      },
+      "end": {
+       "val": 2.3243019101070272,
+       "report": 2.272368464893282
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.4279544254747094,
+       "report": 2.3754926834463044
+      },
+      "end": {
+       "val": 2.326071789931981,
+       "report": 2.2741943965574523
+      }
+     }
+    }
+   },
+   "2.25e-4": {
+    "38147": {
+     "sub": {
+      "pre": {
+       "val": 2.4712905011034856,
+       "report": 2.4191694110671045
+      },
+      "end": {
+       "val": 2.372640547639097,
+       "report": 2.320562209316573
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.471290912126534,
+       "report": 2.4191688471365227
+      },
+      "end": {
+       "val": 2.3780744800478213,
+       "report": 2.326004384052416
+      }
+     }
+    },
+    "57220": {
+     "sub": {
+      "pre": {
+       "val": 2.4489133418332485,
+       "report": 2.396517382365649
+      },
+      "end": {
+       "val": 2.345265172187865,
+       "report": 2.2932881411462476
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.448912338545997,
+       "report": 2.3965170796975994
+      },
+      "end": {
+       "val": 2.3514171663811925,
+       "report": 2.299404012966251
+      }
+     }
+    },
+    "95367": {
+     "sub": {
+      "pre": {
+       "val": 2.4208521745369165,
+       "report": 2.3686849703420325
+      },
+      "end": {
+       "val": 2.3069725820545632,
+       "report": 2.2552199834369695
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.420848175116066,
+       "report": 2.368685320620439
+      },
+      "end": {
+       "val": 2.3140839298764195,
+       "report": 2.2622211078914876
+      }
+     }
+    }
+   },
+   "4.5e-4": {
+    "38147": {
+     "sub": {
+      "pre": {
+       "val": 2.488561281176923,
+       "report": 2.436456641359848
+      },
+      "end": {
+       "val": 2.3785402627569163,
+       "report": 2.326408638330105
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.488561281176923,
+       "report": 2.436456641359848
+      },
+      "end": {
+       "val": 2.3785402627569163,
+       "report": 2.326408638330105
+      }
+     }
+    },
+    "57220": {
+     "sub": {
+      "pre": {
+       "val": 2.46580395764211,
+       "report": 2.4134157144175252
+      },
+      "end": {
+       "val": 2.346300595280397,
+       "report": 2.294467410934943
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.46580395764211,
+       "report": 2.4134157144175252
+      },
+      "end": {
+       "val": 2.346300595280397,
+       "report": 2.294467410934943
+      }
+     }
+    },
+    "95367": {
+     "sub": {
+      "pre": {
+       "val": 2.433611899128421,
+       "report": 2.3814864425450657
+      },
+      "end": {
+       "val": 2.3028443646356895,
+       "report": 2.2511358677837325
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.433611899128421,
+       "report": 2.3814864425450657
+      },
+      "end": {
+       "val": 2.3028443646356895,
+       "report": 2.2511358677837325
+      }
+     }
+    }
+   },
+   "9e-4": {
+    "38147": {
+     "sub": {
+      "pre": {
+       "val": 2.5319581001505242,
+       "report": 2.479861228986951
+      },
+      "end": {
+       "val": 2.3965112251212872,
+       "report": 2.344451099547256
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.531958923898007,
+       "report": 2.479861809923628
+      },
+      "end": {
+       "val": 2.39140051615357,
+       "report": 2.339340714270375
+      }
+     }
+    },
+    "57220": {
+     "sub": {
+      "pre": {
+       "val": 2.4965285396973407,
+       "report": 2.4441028806826437
+      },
+      "end": {
+       "val": 2.355330790154572,
+       "report": 2.303633140741792
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.496527769358158,
+       "report": 2.444101328711159
+      },
+      "end": {
+       "val": 2.3514742372258253,
+       "report": 2.2997281987365334
+      }
+     }
+    },
+    "95367": {
+     "sub": {
+      "pre": {
+       "val": 2.458359414121759,
+       "report": 2.406442578752264
+      },
+      "end": {
+       "val": 2.3046660708870537,
+       "report": 2.253136828592131
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.458359571994551,
+       "report": 2.4064422036802333
+      },
+      "end": {
+       "val": 2.2999655388535247,
+       "report": 2.2484316137843714
+      }
+     }
+    }
+   },
+   "1.8e-3": {
+    "38147": {
+     "sub": {
+      "pre": {
+       "val": 2.5821222189369357,
+       "report": 2.5298988574602603
+      },
+      "end": {
+       "val": 2.4166898467689957,
+       "report": 2.3647117605259673
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.582122601006974,
+       "report": 2.52989980535751
+      },
+      "end": {
+       "val": 2.4216636579488,
+       "report": 2.369733496045226
+      }
+     }
+    },
+    "57220": {
+     "sub": {
+      "pre": {
+       "val": 2.536881954517327,
+       "report": 2.4844036965584073
+      },
+      "end": {
+       "val": 2.3679174433875922,
+       "report": 2.3161485742094925
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.53688188256431,
+       "report": 2.4844027673322953
+      },
+      "end": {
+       "val": 2.371186733955676,
+       "report": 2.3193703665502263
+      }
+     }
+    },
+    "95367": {
+     "sub": {
+      "pre": {
+       "val": 2.5013873928731063,
+       "report": 2.449242717068531
+      },
+      "end": {
+       "val": 2.3146428719322127,
+       "report": 2.2628179985077774
+      }
+     },
+     "joint": {
+      "pre": {
+       "val": 2.501384386482056,
+       "report": 2.4492417007887615
+      },
+      "end": {
+       "val": 2.312819448140796,
+       "report": 2.2611676689422
+      }
+     }
+    }
+   }
+  }
+ },
+ "lrs_takes": [
+  "<b>No sub-model LR closes the gap to joint training.</b> At the best LR and decay of each budget the merged model is 0.049 (22B), 0.068 (33B) and 0.073 (56B) behind the joint model decayed at the same budget; at the unchanged LR 4.5e-4 it is 0.055, 0.069 and 0.076. Changing the LR moves the result by a few thousandths, the gap is ten times that.",
+  "<b>The best sub-model LR rises with the length of training.</b> A parabola through the three LRs around the minimum puts it at 2.5e-4 for 22B, 3.0e-4 for 33B and 5.1e-4 for 56B (decay from the sub-model LR). This is the opposite of the joint sweep, where the best LR falls with length. A straight line through those three points in log-log gives about 1e-3 at 130B, but that is a long extrapolation from three points over a factor of 2.5 in length; the measured facts are that 9e-4 goes from 0.024 behind the best LR at 22B to level with it at 56B, and 1.8e-3 from 0.044 to 0.012 behind.",
+  "<b>Before the decay a lower LR looks far better; the decay removes that.</b> Merged at 50B, 2.25e-4 is 0.013 ahead of 4.5e-4 and 0.038 ahead of 9e-4 before decay, and 0.004 behind and 0.002 behind after it. Scores before decay cannot rank sub-model LRs.",
+  "<b>Where to start the decay: from the lower of the two LRs, by a small margin.</b> For sub-model LRs below 4.5e-4, decaying from the sub-model LR is better (2.25e-4 at 56B: 2.307 against 2.314); for 9e-4, dropping to 4.5e-4 first is better (2.300 against 2.305). 1.8e-3 is mixed (better from 4.5e-4 at 56B, worse at 22B and 33B). All differences are below 0.01."
+ ],
  "joint": {
   "19073": {
    "val": 2.518211753974619,
@@ -551,14 +951,26 @@
    "01MA7FYEGSK4PAR8QGAAXBPK5D"
   ],
   "mix20_k4_lr1.125e-4_lrs_merge38147": [],
-  "mix20_k4_lr1.125e-4_decsub_38147": [],
-  "mix20_k4_lr1.125e-4_decjoint_38147": [],
+  "mix20_k4_lr1.125e-4_decsub_38147": [
+   "01MA7PHSKDD51MVZVAW8CQ3PTD"
+  ],
+  "mix20_k4_lr1.125e-4_decjoint_38147": [
+   "01MA7PHVXARZ721NKHEJ27RQX6"
+  ],
   "mix20_k4_lr1.125e-4_lrs_merge57220": [],
-  "mix20_k4_lr1.125e-4_decsub_57220": [],
-  "mix20_k4_lr1.125e-4_decjoint_57220": [],
+  "mix20_k4_lr1.125e-4_decsub_57220": [
+   "01MA7QXYQ8T2TJ286GCKR6MAWQ"
+  ],
+  "mix20_k4_lr1.125e-4_decjoint_57220": [
+   "01MA7QY1234YWWBK9B14VYQ28M"
+  ],
   "mix20_k4_lr1.125e-4_lrs_merge95367": [],
-  "mix20_k4_lr1.125e-4_decsub_95367": [],
-  "mix20_k4_lr1.125e-4_decjoint_95367": [],
+  "mix20_k4_lr1.125e-4_decsub_95367": [
+   "01MA7TD6M6PQBNDNAKP4NTCFMB"
+  ],
+  "mix20_k4_lr1.125e-4_decjoint_95367": [
+   "01MA7TD8ZDJNVQ1RDJK63CFHWM"
+  ],
   "mix20_k4_lr2.25e-4_curve_sub0": [
    "01MA7FYGVKQH49E81WM495TYZV"
   ],
@@ -572,14 +984,26 @@
    "01MA7FYRAHK2WX1DZGJP0HH7SP"
   ],
   "mix20_k4_lr2.25e-4_lrs_merge38147": [],
-  "mix20_k4_lr2.25e-4_decsub_38147": [],
-  "mix20_k4_lr2.25e-4_decjoint_38147": [],
+  "mix20_k4_lr2.25e-4_decsub_38147": [
+   "01MA7T2F96NGX8SP77SQZWWJ89"
+  ],
+  "mix20_k4_lr2.25e-4_decjoint_38147": [
+   "01MA7T2HM6P6J2C5T2EWWB94K5"
+  ],
   "mix20_k4_lr2.25e-4_lrs_merge57220": [],
-  "mix20_k4_lr2.25e-4_decsub_57220": [],
-  "mix20_k4_lr2.25e-4_decjoint_57220": [],
+  "mix20_k4_lr2.25e-4_decsub_57220": [
+   "01MA7V437Z3P43Y5ZNAH7MZQN7"
+  ],
+  "mix20_k4_lr2.25e-4_decjoint_57220": [
+   "01MA7V45NTEXBSQCSK1H5GYFDT"
+  ],
   "mix20_k4_lr2.25e-4_lrs_merge95367": [],
-  "mix20_k4_lr2.25e-4_decsub_95367": [],
-  "mix20_k4_lr2.25e-4_decjoint_95367": [],
+  "mix20_k4_lr2.25e-4_decsub_95367": [
+   "01MA7XN5HV56G3D0FM4D1PC7RV"
+  ],
+  "mix20_k4_lr2.25e-4_decjoint_95367": [
+   "01MA7XN7YV36EHF0X9AGRYYJPX"
+  ],
   "mix20_k4_lr4.5e-4_lrs_merge38147": [],
   "mix20_k4_lr4.5e-4_decsub_38147": [
    "01MA7G3NE4X6FDZV9VDXJRNHM8"
@@ -605,14 +1029,26 @@
    "01MA7GDN52VNMDVPSGG21JYBGD"
   ],
   "mix20_k4_lr9e-4_lrs_merge38147": [],
-  "mix20_k4_lr9e-4_decsub_38147": [],
-  "mix20_k4_lr9e-4_decjoint_38147": [],
+  "mix20_k4_lr9e-4_decsub_38147": [
+   "01MA7XA1TNBESDRET5P9YV1XKX"
+  ],
+  "mix20_k4_lr9e-4_decjoint_38147": [
+   "01MA7XA4ATE5J3J2BM60WFNRTT"
+  ],
   "mix20_k4_lr9e-4_lrs_merge57220": [],
-  "mix20_k4_lr9e-4_decsub_57220": [],
-  "mix20_k4_lr9e-4_decjoint_57220": [],
+  "mix20_k4_lr9e-4_decsub_57220": [
+   "01MA7YJ77TE1KP4B8HTGT01H87"
+  ],
+  "mix20_k4_lr9e-4_decjoint_57220": [
+   "01MA7YJ9K2RAP3BJ31RF3383RW"
+  ],
   "mix20_k4_lr9e-4_lrs_merge95367": [],
-  "mix20_k4_lr9e-4_decsub_95367": [],
-  "mix20_k4_lr9e-4_decjoint_95367": [],
+  "mix20_k4_lr9e-4_decsub_95367": [
+   "01MA80QPBDXRVRPVPM403XRMKZ"
+  ],
+  "mix20_k4_lr9e-4_decjoint_95367": [
+   "01MA80QRMZ09DQ0DK6MTNHVHZ0"
+  ],
   "mix20_k4_lr1.8e-3_curve_sub0": [
    "01MA7GDV2F7X02BWMD26TF3576"
   ],
@@ -626,14 +1062,35 @@
    "01MA7GE2JYC2T5P3FKMW5HJFS4"
   ],
   "mix20_k4_lr1.8e-3_lrs_merge38147": [],
-  "mix20_k4_lr1.8e-3_decsub_38147": [],
-  "mix20_k4_lr1.8e-3_decjoint_38147": [],
+  "mix20_k4_lr1.8e-3_decsub_38147": [
+   "01MA806Y2YA1SG0DSRFKV5D0A5"
+  ],
+  "mix20_k4_lr1.8e-3_decjoint_38147": [
+   "01MA8070HNVHHNKHK3K97FE6V0"
+  ],
   "mix20_k4_lr1.8e-3_lrs_merge57220": [],
-  "mix20_k4_lr1.8e-3_decsub_57220": [],
-  "mix20_k4_lr1.8e-3_decjoint_57220": [],
+  "mix20_k4_lr1.8e-3_decsub_57220": [
+   "01MA81EYG13TX1R9T5TXNK5TXB"
+  ],
+  "mix20_k4_lr1.8e-3_decjoint_57220": [
+   "01MA81F0TS516TAHABDBM1RPFG"
+  ],
   "mix20_k4_lr1.8e-3_lrs_merge95367": [],
-  "mix20_k4_lr1.8e-3_decsub_95367": [],
-  "mix20_k4_lr1.8e-3_decjoint_95367": []
+  "mix20_k4_lr1.8e-3_decsub_95367": [
+   "01MA83NBJEXS4DSXY5GZTEX7SH"
+  ],
+  "mix20_k4_lr1.8e-3_decjoint_95367": [
+   "01MA83NEYCRHEX0J93SRBKXNCV"
+  ],
+  "mix20_joint_dec_38147": [
+   "01MA8742P4XYF6D55T8ZJT1H8Q"
+  ],
+  "mix20_joint_dec_57220": [
+   "01MA8745KFWX798P1F0QJ51J86"
+  ],
+  "mix20_joint_dec_95367": [
+   "01MA8747YMPRK82JYWSV25Y8YH"
+  ]
  },
  "takes": [
   "<b>Decay: merged decay works, split decay does not.</b> Merged at 117B and then decayed, the split model goes from 2.388 to 2.228, a gain of 0.160, the same as the standard baseline's 0.162. Decayed separately and merged afterwards it reaches only 2.351, which is worse than any one decayed sub-model alone (2.341): before the decay merging gains 0.062 over a single sub-model, after separate decays it loses 0.010.",

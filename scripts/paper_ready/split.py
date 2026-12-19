@@ -126,8 +126,12 @@ def main():
             run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; at = {m: [A[g] + (m - JOINT_STEP) // K for g in range(K)] for m in MID}; at[PRE_END] = [A[g] + N_PRE[g] for g in range(K)]
             W[tag] = {"layers": whole, "lr": lr, "start": [ce(run(f"sub{g}"), A[g]) for g in range(K)], "merged_decay": ce(run("merged_decay"), END),
                       "curve": {str(m): {"merged": ce(run("merged_decay"), m) if m == PRE_END else ce(run(f"merged{m}"), m), "sub": [ce(run(f"sub{g}"), at[m][g]) for g in range(K)]} for m in at}}
+        # sub-model LR ablation: per LR and merge point, the merged model before decay and after a decay from the sub-model LR / the joint LR
+        E = {str(m): str(round(m / 0.9)) for m in LRS_MID}; one = lambda n, m: {"pre": ce(n, m), "end": ce(n, E[str(m)])}
+        G = {"joint_lr": JOINT_LR, "lrs": LRS, "mid": LRS_MID, "end": E, "joint": {str(m): one(f"mix20_joint_dec_{m}", m) for m in LRS_MID},
+             "runs": {lr: {str(m): {"sub": one(f"mix20_k4_lr{lr}_decsub_{m}", m), "joint": one(f"mix20_k4_lr{lr}_dec{'sub' if lr == JOINT_LR else 'joint'}_{m}", m)} for m in LRS_MID} for lr in LRS}}
         f = Path(__file__).parent / "results/split.json"; old = json.loads(f.read_text()) if f.exists() else {}
-        f.write_text(json.dumps({"k": K, "split_step": JOINT_STEP, "pre_end": PRE_END, "end": END, "variants": V, "whole": W,
+        f.write_text(json.dumps({"k": K, "split_step": JOINT_STEP, "pre_end": PRE_END, "end": END, "variants": V, "whole": W, "lrs": G, "lrs_takes": old.get("lrs_takes", []),
                                  "joint": {k: pick(v) for k, v in sorted(((k, v) for x in J for k, v in x.get("ce", {}).items()), key=lambda y: int(y[0]))},
                                  "jobs": {n: [x["id"] for x in X if "id" in x] for n, X in S.items()}, "takes": old.get("takes", [])}, indent=1)); print(f"wrote {f}"); return
     for name, kind, spec, deps in steps():

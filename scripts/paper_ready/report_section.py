@@ -190,6 +190,27 @@ def split_card(card, table, line_chart, B):
         body += table(["model", "experts", "10B (the split)", "117B, before decay", "130B, after decay", "130B, reporting set"], rows)
         body += ("<p style='font-size:12px;color:#666'>Sub-model rows: 10B is the sub-model right after the cut; each then trains on 26.75B tokens of its own before decay and 3.25B during it. "
                  "The merged rows at 10B are the joint model, which is what the four sub-models are cut from.</p>")
+    G = P.get("lrs")
+    if G and any(r[str(m)]["sub"]["end"] for r in G["runs"].values() for m in G["mid"]):
+        v = lambda d: d["val"] if d else None; g4 = lambda x: "&ndash;" if x is None else f"{x:.4f}"; d3 = lambda a, b: "&ndash;" if None in (a, b) else f"{a - b:+.3f}"
+        B_ = {m: f"{tok(G['end'][str(m)]):.0f}B" for m in G["mid"]}; jd = {m: v(G["joint"][str(m)]["end"]) for m in G["mid"]}; sh = ["#84b9f3", "#338ced", "#0e3d7e"]
+        body += (f"<h4>Sub-model learning rate</h4><p><b>Question:</b> each sub-model is smaller than the joint model; should it train at a different LR after the split, and should the final decay start from that LR or from the "
+                 f"LR before the split ({G['joint_lr']})?</p><p>Same cut and stream quarters as above (all layers split, {P['k']} sub-models); only the sub-models' constant LR changes. As in the joint LR sweep, every length is a "
+                 f"complete run: the four are merged at {', '.join(f'{tok(m):.0f}B' for m in G['mid'])} and the merged model decays to 0 over a further ninth of the tokens, so the decay is the last 10% of a "
+                 f"{', '.join(B_.values())} budget. The joint EMO run is decayed the same way from its own checkpoints as the reference. Tuning set.</p>")
+        for p in P.get("lrs_takes", []): body += f"<p>{p}</p>"
+        S = [{"name": f"{B_[m]} budget", "y": [None if None in (v(G["runs"][lr][str(m)]["sub"]["end"]), jd[m]) else round(v(G["runs"][lr][str(m)]["sub"]["end"]) - jd[m], 4) for lr in G["lrs"]], "color": c} for m, c in zip(G["mid"], sh)]
+        body += line_chart([math.log2(float(l)) for l in G["lrs"]], S, title="Merged model after decay, behind the joint model decayed at the same budget", y_label="CE behind joint EMO", x_label="sub-model LR after the split (log scale); decay from that LR",
+                           xlabels=G["lrs"], W=620, H=340, yfmt="{:.3f}")
+        rows = []
+        for lr in G["lrs"]:
+            r = G["runs"][lr]; row = [lr + (" (the LR before the split)" if lr == G["joint_lr"] else "")]
+            for m in G["mid"]:
+                a, b = v(r[str(m)]["sub"]["end"]), v(r[str(m)]["joint"]["end"]); best = min([x for x in (a, b) if x is not None], default=None)
+                row += [g4(v(r[str(m)]["sub"]["pre"])), g4(a), g4(b) if lr != G["joint_lr"] else "same", d3(best, jd[m])]
+            rows.append(row)
+        rows.append(["joint EMO, " + G["joint_lr"]] + [x for m in G["mid"] for x in (g4(v(G["joint"][str(m)]["pre"])), g4(jd[m]), "", "")])
+        body += table(["sub-model LR"] + [f"{B_[m]}: {c}" for m in G["mid"] for c in ("merged, before decay", "decay from sub-model LR", f"decay from {G['joint_lr']}", "best minus joint")], rows)
     return card("results", "4. Split training of mixed-pool EMO (in progress)" if not all(V["merged_decay"] and V["split_decay"] for V in P["variants"].values()) or str(P["end"]) not in P["joint"] else "4. Split training of mixed-pool EMO", body)
 
 
