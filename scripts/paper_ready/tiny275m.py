@@ -161,9 +161,13 @@ class HeldoutCE(Callback):
 class CheckSetup(Callback):
     """Refuse to train if one of the fixes of this recipe is not in effect."""
     def pre_train(self):
-        tm = self.trainer.train_module; wd = {}
+        tm = self.trainer.train_module; wd = {}; was = set()
         for g in tm.optim.param_groups:
             for n in g["named_params"]: wd[n] = g["weight_decay"]
+            # A loaded checkpoint restores the optimizer's param groups, and with them the peak LR the scheduler scales ("initial_lr"): without this
+            # line a run that loads a checkpoint keeps the LR of the run that wrote it, whatever OLMOE3_LR says.
+            f = tm.scheduler.initial_lr_field; was.add(g.get(f)); g[f] = LR
+        log.info(f"PEAK LR {LR:g} (param groups had {sorted(was, key=str)})")
         emb = [n for n in wd if n.endswith("embeddings.weight")]
         assert len(emb) == 1 and wd[emb[0]] == 0.0, f"embeddings are weight-decayed: {[(n, wd[n]) for n in emb]}"
         assert all(v == WEIGHT_DECAY for n, v in wd.items() if n not in emb), "unexpected weight decay group"

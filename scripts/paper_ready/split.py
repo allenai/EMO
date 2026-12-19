@@ -32,6 +32,8 @@ EMO = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": "s
 VARIANTS = ["4.5e-4"]                                                             # sub-model LRs
 MID = [38147, 57220, 95367, 133514, 190735]                                       # 20B..100B in total: where the joint runs are scored
 CURVE = ["4.5e-4"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
+LRS = ["1.125e-4", "2.25e-4", "4.5e-4", "9e-4", "1.8e-3"]                          # sub-model LR ablation (see steps()); JOINT_LR is the LR before the split
+JOINT_LR, LRS_MID = "4.5e-4", MID[:3]                                             # merge points of the ablation: 20B, 30B, 50B in total
 WHOLE = [("w1", "1", "4.5e-4")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
 
@@ -64,6 +66,21 @@ def steps():
             src = " ".join(f"--src {RL}/runs/{run(f'sub{g}')}/step{at[g]}" for g in range(K))
             yield run(f"merge{m}"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {m} --out {RL}/{v}/curve/merged", [f"{run(f'sub{g}')}:{at[g]}" for g in range(K)]
             yield run(f"merged{m}"), "train", {**e, "OLMOE3_STEPS": m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/curve/merged/step{m}"}, [run(f"merge{m}")]
+    # Sub-model LR ablation, built like lr_sweep.py: for each LR the sub-models train from the cut at that LR (constant), and at each of LRS_MID the four
+    # are merged and the merged model spends a further 1/9 of the tokens so far on the decay to 0 (so the decay is the last 10% of that budget: 22B,
+    # 33B, 56B). Two decays per merge: from the sub-models' LR ("sub") and from the LR of the joint phase ("joint"); the same thing at 4.5e-4, whose
+    # sub-models are the curve set above. The start-of-run score of a decay job is the merged model before decay.
+    for lr in LRS:
+        v = f"lr{lr}"; run = lambda n: f"mix20_k4_{v}_{n}"; e = {**EMO, "OLMOE3_SAVE_ROOT": f"{R}/runs", "OLMOE3_WANDB_TAGS": "split,mix20_k4,sub_lr"}; off = [(m - JOINT_STEP) // K for m in LRS_MID]
+        if lr not in CURVE:
+            for g in range(K):
+                yield run(f"curve_sub{g}"), "train", {**e, "OLMOE3_LR": lr, "OLMOE3_NUM_EXPERTS": 512 // K, "OLMOE3_STEPS": A[g] + off[-1], "OLMOE3_FIXED_STEPS": ",".join(str(A[g] + o) for o in off[:-1]),
+                                                      "OLMOE3_LOAD_PATH": f"{R}/start/g{g}/step{A[g]}"}, ["cut"]
+        for m, o in zip(LRS_MID, off):
+            src = " ".join(f"--src {RL}/runs/{run(f'curve_sub{g}')}/step{A[g] + o}" for g in range(K)); end = round(m / 0.9)
+            yield run(f"lrs_merge{m}"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {m} --out {RL}/{v}/lrs/merged", [f"{run(f'curve_sub{g}')}:{A[g] + o}" for g in range(K)]
+            for frm, peak in [("sub", lr)] + ([("joint", JOINT_LR)] if lr != JOINT_LR else []):
+                yield run(f"dec{frm}_{m}"), "train", {**e, "OLMOE3_LR": peak, "OLMOE3_STEPS": end, "OLMOE3_DECAY_STEPS": end - m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/lrs/merged/step{m}"}, [run(f"lrs_merge{m}")]
     # Sub-models that keep some MoE layers whole (all 512 experts in each sub-model, averaged at a merge like any shared tensor), as the earlier
     # experiments did with their first MoE layer. Same cut of the other layers, same stream quarters; merged scores at MID, then the merged decay.
     for tag, whole, lr in WHOLE:
