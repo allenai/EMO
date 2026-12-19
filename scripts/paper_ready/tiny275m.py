@@ -26,6 +26,7 @@ Env:
   OLMOE3_EMO            1 = EMO document pools (16..all experts, uniform size); 0 (default) = standard routing
   OLMOE3_EMO_RANDOM_FRAC  with EMO: this fraction of the training documents gets a uniformly random pool instead of the relevance pool (0.2 = "mix20"; default 0)
   OLMOE3_NUM_EXPERTS    routed experts per MoE layer (default 512); 128 for a 4-way sub-model cut by split_tools.py. Top-k stays 16
+  OLMOE3_WHOLE_LAYERS   comma list of MoE layers that keep all 512 experts in a sub-model (split_tools.py partition --whole); default none
   OLMOE3_LB_WEIGHT, OLMOE3_WEIGHT_DECAY   default 0.01, 0.1
   OLMOE3_NUM_NODES, OLMOE3_NUM_GPUS, OLMOE3_RANK_MB
 """
@@ -76,6 +77,7 @@ ints = lambda name: [int(x) for x in env(name, "").split(",") if x]
 VOCAB_SIZE, EOS = 100_352, 100_257
 D_MODEL, N_LAYERS, N_HEADS, N_KV_HEADS, HEAD_DIM = 544, 16, 4, 2, 128
 NUM_EXPERTS, TOP_K, LATENT = int(env("OLMOE3_NUM_EXPERTS", "512")), 16, D_MODEL // 2
+WHOLE_LAYERS = sorted(int(x) for x in env("OLMOE3_WHOLE_LAYERS", "").split(",") if x)
 INIT_SEED, INIT_STD = 12536, 0.02
 FULL_ATTENTION_LAYERS = tuple(range(7, N_LAYERS, 8))
 EXPECTED_PARAMS = (279_993_216, 225_401_728, 3_582_638_976)   # active, active non-embedding, total: the ladder's own guard
@@ -223,14 +225,14 @@ BLOCK = dict(name=TransformerBlockType.moe_fused_v2, use_peri_norm=True, use_pre
              checkpoint_second_unpermute=False)
 
 
-def moe_block(mixer) -> OLMoDDPTransformerBlockConfig:
+def moe_block(mixer, n: int = NUM_EXPERTS) -> OLMoDDPTransformerBlockConfig:
     fp8 = lambda: MoERowwiseFP8Config(enabled=False, fused_autograd_recompute_swiglu=False)
-    emo = EmoRouterConfig(eos_token_id=EOS, min_document_expert_pool=TOP_K, max_document_expert_pool=NUM_EXPERTS, eval_document_expert_pool=NUM_EXPERTS) if EMO else None
+    emo = EmoRouterConfig(eos_token_id=EOS, min_document_expert_pool=TOP_K, max_document_expert_pool=n, eval_document_expert_pool=n) if EMO else None
     return OLMoDDPTransformerBlockConfig(
         **BLOCK, sequence_mixer=mixer, layer_norm=norm(), shared_experts=shared(D_MODEL),
-        routed_experts=RoutedExpertsConfig(d_model=LATENT, hidden_size=D_MODEL, num_experts=NUM_EXPERTS, bias=False, dtype=DType.float32, rowwise_fp8=fp8()),
+        routed_experts=RoutedExpertsConfig(d_model=LATENT, hidden_size=D_MODEL, num_experts=n, bias=False, dtype=DType.float32, rowwise_fp8=fp8()),
         routed_experts_router=MoERouterConfigV2(
-            d_model=D_MODEL, num_experts=NUM_EXPERTS, top_k=TOP_K, bias=False, normalize_expert_weights=1.0, gating_function=MoERouterGatingFunction.softmax,
+            d_model=D_MODEL, num_experts=n, top_k=TOP_K, bias=False, normalize_expert_weights=1.0, gating_function=MoERouterGatingFunction.softmax,
             dtype=DType.float32, lb_loss_weight=LB_WEIGHT, lb_loss_granularity=MoELoadBalancingLossGranularity.local_batch, global_load_balancing=True,
             z_loss_weight=1e-5, restore_weight_scale=True, use_recompute_fp32_cast=False, emo=emo),
         latent_moe=LatentMoEConfig(latent_dim=LATENT, up_proj_input_norm_enabled=False),
@@ -242,10 +244,12 @@ def build_model(common: CommonComponents) -> OLMoDDPModelConfig:
     model = OLMoDDPModelConfig(
         name=TransformerType.moe_fused_v2, d_model=D_MODEL, vocab_size=VOCAB_SIZE, n_layers=N_LAYERS, block=moe_block(kda()),
         block_overrides={0: OLMoDDPTransformerBlockConfig(**BLOCK, sequence_mixer=kda(), layer_norm=norm(), shared_experts=shared(8 * D_MODEL)),
-                         **{i: moe_block(full_attention()) for i in FULL_ATTENTION_LAYERS}},
+                         **{i: moe_block(full_attention() if i in FULL_ATTENTION_LAYERS else kda(), 512 if i in WHOLE_LAYERS else NUM_EXPERTS)
+                            for i in {*FULL_ATTENTION_LAYERS, *WHOLE_LAYERS}}},
         lm_head=LMHeadConfig(layer_norm=norm(), bias=False, dtype=DType.float32), embedding_norm=norm(), dtype=DType.float32, init_method="normal",
         init_seed=INIT_SEED, init_std=INIT_STD, embed_scale=math.sqrt(D_MODEL), tie_word_embeddings=False, two_batch_overlap=False,
         recompute_all_blocks_by_chunk=False, recompute_each_block=False)
+    assert all(1 <= i < N_LAYERS for i in WHOLE_LAYERS), WHOLE_LAYERS
     model.validate()
     got = (model.num_active_params, model.num_active_non_embedding_params, model.num_params)
     if NUM_EXPERTS == 512 and got != EXPECTED_PARAMS: raise SystemExit(f"parameter counts {got} != the ladder's {EXPECTED_PARAMS}")
@@ -307,7 +311,7 @@ class TrainCheckpointer(CheckpointerCallback):
 
 if __name__ == "__main__":
     if len(sys.argv) < 4: raise SystemExit(__doc__)
-    print(f"[tiny275m] lr={LR:g} steps={STEPS:,} ({STEPS * BATCH:,} tokens) decay_steps={DECAY} load={LOAD_PATH} emo={EMO} random_pools={EMO_RANDOM_FRAC} experts={NUM_EXPERTS} lb={LB_WEIGHT} wd={WEIGHT_DECAY} "
+    print(f"[tiny275m] lr={LR:g} steps={STEPS:,} ({STEPS * BATCH:,} tokens) decay_steps={DECAY} load={LOAD_PATH} emo={EMO} random_pools={EMO_RANDOM_FRAC} experts={NUM_EXPERTS} whole_layers={WHOLE_LAYERS} lb={LB_WEIGHT} wd={WEIGHT_DECAY} "
           f"nodes={NODES} gpus={GPUS} rank_mb={RANK_MB} fixed={FIXED_STEPS}", flush=True)
     main(config_builder=partial(build_config, global_batch_size=BATCH, max_sequence_length=SEQ_LEN, num_nodes=NODES, common_config_builder=build_common, data_config_builder=build_data,
                                 model_config_builder=build_model, train_module_config_builder=build_train_module, trainer_config_builder=build_trainer, include_default_evals=False, num_execution_units=1, process_group_timeout_seconds=3600))

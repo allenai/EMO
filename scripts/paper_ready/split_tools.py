@@ -66,16 +66,19 @@ def write(sd, src, out, step, ranks=64):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("cmd", choices=["partition", "slice", "merge", "pin"])
     ap.add_argument("--k", type=int, default=4); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--whole", default="", help="partition: comma list of MoE layers kept whole (every group holds all their experts; merge averages them like any shared tensor)")
     ap.add_argument("--src", type=Path, action="append"); ap.add_argument("--groups", type=Path); ap.add_argument("--group", type=int); ap.add_argument("--step", type=int)
     ap.add_argument("--same-as", type=Path, help="merge: fail unless every model tensor equals this checkpoint's (merging untouched slices must give back the model)")
     a = ap.parse_args(); torch.set_num_threads(8)
     if a.cmd == "partition":
         rng = np.random.default_rng(a.seed); assert E % a.k == 0
-        G = {"k": a.k, "seed": a.seed, "num_experts": E, "groups": {str(l): [sorted(map(int, g)) for g in np.array_split(rng.permutation(E), a.k)] for l in MOE_LAYERS}}
-        a.out.parent.mkdir(parents=True, exist_ok=True); a.out.write_text(json.dumps(G)); print(f"wrote {a.out}: {a.k} groups of {E // a.k} experts in layers {MOE_LAYERS[0]}..{MOE_LAYERS[-1]}"); return
+        whole = sorted(int(x) for x in a.whole.split(",") if x); assert set(whole) < set(MOE_LAYERS), whole
+        G = {"k": a.k, "seed": a.seed, "num_experts": E, "whole": whole,   # a permutation is drawn for whole layers too, so the other layers' groups do not depend on --whole
+             "groups": {str(l): [list(range(E))] * a.k if l in whole else g for l in MOE_LAYERS for g in [[sorted(map(int, g)) for g in np.array_split(rng.permutation(E), a.k)]]}}
+        a.out.parent.mkdir(parents=True, exist_ok=True); a.out.write_text(json.dumps(G)); print(f"wrote {a.out}: {a.k} groups of {E // a.k} experts in layers {MOE_LAYERS[0]}..{MOE_LAYERS[-1]}, whole: {whole}"); return
     if a.cmd == "pin":
         print("wrote", write(None, a.src[0], a.out, a.step)); return
-    G = json.loads(a.groups.read_text()); groups = G["groups"]; n = 0
+    G = json.loads(a.groups.read_text()); groups = G["groups"]; n = 0; cut = [l for l in groups if len(groups[l][0]) < E]   # layers whose experts are partitioned
     if a.cmd == "slice":
         sd = load(a.src[0])
         for key in list(sd):
@@ -89,7 +92,7 @@ def main():
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
     for key, v0 in subs[0].items():
         vs = [s[key] for s in subs]; l = expert_layer(key)
-        if l is not None:
+        if l is not None and str(l) in cut:
             per = v0.numel() // len(groups[str(l)][0]); full = torch.empty(E, per, dtype=v0.dtype); seen = torch.zeros(E, dtype=torch.bool)
             for g, v in enumerate(vs): ids = torch.tensor(groups[str(l)][g]); full[ids] = v.view(len(ids), per); seen[ids] = True
             assert bool(seen.all()), key
@@ -97,7 +100,7 @@ def main():
         elif KEY.match(key) and key.endswith(".step") or v0.dim() == 0: out[key] = torch.stack(vs).max()
         elif all(torch.equal(v0, v) for v in vs[1:]): out[key] = v0
         else: out[key] = torch.stack([v.float() for v in vs]).mean(0).to(v0.dtype)
-    assert n == 9 * len(groups), n
+    assert n == 9 * len(cut), n
     if a.same_as:
         ref = load(a.same_as); bad = [k for k in ref if k.startswith("module.") and not torch.equal(ref[k], out[k])]
         assert not bad and set(ref) == set(out), f"{len(bad)} tensors differ from {a.same_as}: {bad[:5]}"; print(f"identical to {a.same_as} in all {sum(k.startswith('module.') for k in ref)} tensors")

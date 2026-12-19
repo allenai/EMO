@@ -32,6 +32,7 @@ EMO = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": "s
 VARIANTS = ["4.5e-4"]                                                             # sub-model LRs
 MID = [38147, 57220, 95367, 133514, 190735]                                       # 20B..100B in total: where the joint runs are scored
 CURVE = ["4.5e-4"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
+WHOLE = [("w1", "1", "4.5e-4")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
 
 def steps():
@@ -63,6 +64,22 @@ def steps():
             src = " ".join(f"--src {RL}/runs/{run(f'sub{g}')}/step{at[g]}" for g in range(K))
             yield run(f"merge{m}"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {m} --out {RL}/{v}/curve/merged", [f"{run(f'sub{g}')}:{at[g]}" for g in range(K)]
             yield run(f"merged{m}"), "train", {**e, "OLMOE3_STEPS": m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/curve/merged/step{m}"}, [run(f"merge{m}")]
+    # Sub-models that keep some MoE layers whole (all 512 experts in each sub-model, averaged at a merge like any shared tensor), as the earlier
+    # experiments did with their first MoE layer. Same cut of the other layers, same stream quarters; merged scores at MID, then the merged decay.
+    for tag, whole, lr in WHOLE:
+        B = f"{RL}/{tag}"; run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{R}/runs", "OLMOE3_WANDB_TAGS": f"split,mix20_k4{tag}"}
+        src0 = f"paper_ready/baseline/{JOINT}/step{JOINT_STEP}"; off = [(m - JOINT_STEP) // K for m in MID]
+        yield f"cut_{tag}", "tool", " && ".join([f"{TOOLS} partition --k {K} --seed 0 --whole {whole} --out {B}/groups.json"] + [
+            f"{TOOLS} slice --src {src0} --groups {B}/groups.json --group {g} --step {A[g]} --out {B}/start/g{g}" for g in range(K)] + [   # then: merging the untouched slices must give back the model
+            f"{TOOLS} merge {' '.join(f'--src {B}/start/g{g}/step{A[g]}' for g in range(K))} --groups {B}/groups.json --step {JOINT_STEP} --out {B}/check --same-as {src0}", f"rm -rf {B}/check"]), [f"joint:{JOINT_STEP}"]
+        for g in range(K):
+            yield run(f"sub{g}"), "train", {**e, "OLMOE3_NUM_EXPERTS": 512 // K, "OLMOE3_WHOLE_LAYERS": whole, "OLMOE3_STEPS": A[g] + N_PRE[g], "OLMOE3_FIXED_STEPS": ",".join(str(A[g] + o) for o in off),
+                                            "OLMOE3_LOAD_PATH": f"{R}/{tag}/start/g{g}/step{A[g]}"}, [f"cut_{tag}"]
+        for m, at in [*zip(MID, ([A[g] + o for g in range(K)] for o in off)), (PRE_END, [A[g] + N_PRE[g] for g in range(K)])]:
+            src = " ".join(f"--src {RL}/runs/{run(f'sub{g}')}/step{at[g]}" for g in range(K))
+            yield run(f"merge{m}"), "tool", f"{TOOLS} merge {src} --groups {B}/groups.json --step {m} --out {B}/lr{lr}/merged", [f"{run(f'sub{g}')}:{at[g]}" for g in range(K)]
+            if m != PRE_END: yield run(f"merged{m}"), "train", {**e, "OLMOE3_STEPS": m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{tag}/lr{lr}/merged/step{m}"}, [run(f"merge{m}")]
+        yield run("merged_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{R}/{tag}/lr{lr}/merged/step{PRE_END}"}, [run(f"merge{PRE_END}")]
 
 
 def main():
