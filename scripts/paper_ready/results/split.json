@@ -149,30 +149,72 @@
      ]
     },
     "133514": {
-     "merged": null,
+     "merged": {
+      "val": 2.41533373909886,
+      "report": 2.363165640451668
+     },
      "sub": [
-      null,
-      null,
-      null,
-      null
+      {
+       "val": 2.4822995404047212,
+       "report": 2.430786073005996
+      },
+      {
+       "val": 2.481726946085464,
+       "report": 2.4299901604078684
+      },
+      {
+       "val": 2.4812465250082547,
+       "report": 2.4296186481524864
+      },
+      {
+       "val": 2.481372043921948,
+       "report": 2.4289018272349043
+      }
      ]
     },
     "190735": {
-     "merged": null,
+     "merged": {
+      "val": 2.3941560803559256,
+      "report": 2.3418797371254096
+     },
      "sub": [
-      null,
-      null,
-      null,
-      null
+      {
+       "val": 2.458041856490908,
+       "report": 2.4057949630839475
+      },
+      {
+       "val": 2.4588593421127722,
+       "report": 2.4065841424329055
+      },
+      {
+       "val": 2.4598061592587683,
+       "report": 2.4080906590161932
+      },
+      {
+       "val": 2.4593087897870953,
+       "report": 2.406884550761395
+      }
      ]
     },
     "223160": {
      "merged": null,
      "sub": [
-      null,
-      null,
-      null,
-      null
+      {
+       "val": 2.450661937774258,
+       "report": 2.39877612617302
+      },
+      {
+       "val": 2.449730662402804,
+       "report": 2.3981454796140795
+      },
+      {
+       "val": 2.450698953516595,
+       "report": 2.3985501733800776
+      },
+      {
+       "val": 2.449554110066848,
+       "report": 2.3969744604314016
+      }
      ]
     }
    }
@@ -255,15 +297,21 @@
    "01MA616ETRQ3TXJ1ADGGKP4J08"
   ],
   "mix20_k4_lr4.5e-4_curve_merge133514": [],
-  "mix20_k4_lr4.5e-4_curve_merged133514": [],
+  "mix20_k4_lr4.5e-4_curve_merged133514": [
+   "01MA63FWP71SBCKWHMXWGB2J71"
+  ],
   "mix20_k4_lr4.5e-4_curve_merge190735": [],
-  "mix20_k4_lr4.5e-4_curve_merged190735": [],
+  "mix20_k4_lr4.5e-4_curve_merged190735": [
+   "01MA66V3T87AHT9HXVXHCNNS17"
+  ],
   "mix20_k4_lr4.5e-4_curve_merge223160": [],
-  "mix20_k4_lr4.5e-4_curve_merged223160": []
+  "mix20_k4_lr4.5e-4_curve_merged223160": [
+   "01MA68RNKDDCN6S71ZKF0TRXJX"
+  ]
  },
  "takes": [
   "<b>Decay: merged decay works, split decay does not.</b> Merged at 117B and then decayed, the split model goes from 2.388 to 2.228, a gain of 0.160, the same as the standard baseline's 0.162. Decayed separately and merged afterwards it reaches only 2.351, which is worse than any one decayed sub-model alone (2.341): before the decay merging gains 0.062 over a single sub-model, after separate decays it loses 0.010.",
   "<b>The split model ends 0.119 behind the standard baseline</b> (2.228 against 2.109 at 130B, merged decay), the same gap as before the decay (0.117). The joint EMO mix20 run, the fair reference, is 0.03 to 0.035 behind the standard MoE at every point scored so far (10B to 50B).",
-  "<b>No point of divergence so far (20B, 30B, 50B; 70B and 100B pending).</b> The merged model improves at every point and never gets worse; the gap to the joint EMO run opens at once (0.056 at 20B) and then grows slowly (0.071, 0.075). What the three points do show: the merged model scores what the <i>joint</i> model scores after the tokens that <i>one</i> sub-model has seen (within 0.002 at all three points, table below). Read that way, training four sub-models on four times the data and merging them has so far bought nothing over the data of one. Three points from one run; the joint reference between its scored points is interpolated."
+  "<b>No point of divergence (20B to 100B).</b> The merged model improves at every point and never gets worse; the gap to the joint EMO run opens at once (0.056 at 20B) and then grows slowly (0.071 at 30B, 0.075 at 50B; the joint run has not reached 70B). What the points do show: the merged model scores about what the <i>joint</i> model scores after the tokens that <i>one</i> sub-model has seen: within 0.002 up to 50B, then slipping slightly behind even that (+0.004 at 70B, +0.005 at 100B, table below). Read that way, training four sub-models on four times the data and merging them buys nothing over the data of one. One run; the joint reference between its scored points is interpolated."
  ]
 }
