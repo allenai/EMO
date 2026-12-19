@@ -30,6 +30,8 @@ R = f"{L.W}/split/mix20_k4"; RL = "paper_ready/split/mix20_k4"                  
 TOOLS = "paper_ready/tools_venv/bin/python scripts/paper_ready/split_tools.py"
 EMO = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": "split,mix20_k4"}
 VARIANTS = ["4.5e-4"]                                                             # sub-model LRs
+MID = [38147, 57220, 95367, 133514, 190735]                                       # 20B..100B in total: where the joint runs are scored
+CURVE = ["4.5e-4"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
 
 
 def steps():
@@ -50,6 +52,17 @@ def steps():
         yield run("merge_decayed"), "tool", f"{TOOLS} merge {' '.join('--src ' + p for p in dec)} --groups {RL}/groups.json --step {END} --out {RL}/{v}/merged_split_decay", [run(f"sub{g}_decay") for g in range(K)]
         # scores the merge of the four decayed sub-models: no steps left to train
         yield run("split_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/merged_split_decay/step{END}"}, [run("merge_decayed")]
+    # The loss curve of the merged model. Sub-models are trained again from the cut (the first runs kept no intermediate checkpoints) with a permanent
+    # checkpoint wherever the four together have consumed MID tokens; each set of four is merged and scored, as is the final set at 117B.
+    for lr in CURVE:
+        v = f"lr{lr}"; run = lambda n: f"mix20_k4_{v}_curve_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{R}/runs"}; off = [(m - JOINT_STEP) // K for m in MID]
+        for g in range(K):
+            yield run(f"sub{g}"), "train", {**e, "OLMOE3_NUM_EXPERTS": 512 // K, "OLMOE3_STEPS": A[g] + N_PRE[g], "OLMOE3_FIXED_STEPS": ",".join(str(A[g] + o) for o in off),
+                                            "OLMOE3_LOAD_PATH": f"{R}/start/g{g}/step{A[g]}"}, ["cut"]
+        for m, at in [*zip(MID, ([A[g] + o for g in range(K)] for o in off)), (PRE_END, [A[g] + N_PRE[g] for g in range(K)])]:
+            src = " ".join(f"--src {RL}/runs/{run(f'sub{g}')}/step{at[g]}" for g in range(K))
+            yield run(f"merge{m}"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {m} --out {RL}/{v}/curve/merged", [f"{run(f'sub{g}')}:{at[g]}" for g in range(K)]
+            yield run(f"merged{m}"), "train", {**e, "OLMOE3_STEPS": m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/curve/merged/step{m}"}, [run(f"merge{m}")]
 
 
 def main():
@@ -76,6 +89,7 @@ def main():
             for x in X: L.refresh(x)
             save(); last = int(spec["OLMOE3_STEPS"]); ce = {k: v for x in X for k, v in x.get("ce", {}).items()}; x = X[-1] if X else {}
             saved = str(spec.get("OLMOE3_KEEP_FINAL", 1)) == "0" or last in {c for y in X for c in y.get("ckpt", [])}
+            done |= {f"{name}:{c}" for y in X for c in y.get("ckpt", [])}
             if str(last) in ce and saved: status = "DONE"
             elif x.get("state") in ("queued", "running"): status = x["state"]
             elif len(X) >= L.MAX_LAUNCHES: status = f"STOPPED after {len(X)} launches"
