@@ -79,6 +79,9 @@ def main():
             run = lambda n: f"mix20_k4_lr{lr}_{n}"
             V[lr] = {"sub": [{"start": ce(run(f"sub{g}"), A[g]), "pre": ce(run(f"sub{g}"), A[g] + N_PRE[g]), "decayed": ce(run(f"sub{g}_decay"), D[g] + N_DEC)} for g in range(K)],
                      "merged_pre": ce(run("merged_decay"), PRE_END), "merged_decay": ce(run("merged_decay"), END), "split_decay": ce(run("split_decay"), END)}
+            if lr in CURVE:   # the second set of sub-models: merged and single-sub-model scores where the four together have consumed m steps
+                at = {m: [A[g] + (m - JOINT_STEP) // K for g in range(K)] for m in MID}; at[PRE_END] = [A[g] + N_PRE[g] for g in range(K)]
+                V[lr]["curve"] = {str(m): {"merged": ce(run(f"curve_merged{m}"), m), "sub": [ce(run(f"curve_sub{g}"), at[m][g]) for g in range(K)]} for m in at}
         f = Path(__file__).parent / "results/split.json"; old = json.loads(f.read_text()) if f.exists() else {}
         f.write_text(json.dumps({"k": K, "split_step": JOINT_STEP, "pre_end": PRE_END, "end": END, "variants": V,
                                  "joint": {k: pick(v) for k, v in sorted(((k, v) for x in J for k, v in x.get("ce", {}).items()), key=lambda y: int(y[0]))},

@@ -146,14 +146,28 @@ def split_card(card, table, line_chart, B):
     for p in P.get("takes", []): body += f"<p>{p}</p>"
     for lr, V in P["variants"].items():
         pre, dec = mean([x["pre"] for x in V["sub"]]), mean([x["decayed"] for x in V["sub"]]); v = lambda d: d["val"] if d else None
+        C = {int(m): c for m, c in V.get("curve", {}).items()}; cm = {m: v(c["merged"]) for m, c in C.items() if m != P["pre_end"]}; cs = {m: mean(c["sub"]) for m, c in C.items() if m != P["pre_end"]}
         S = [{"name": "standard MoE, joint", "y": [v(x) for x in col(std)], "color": "#257de0"}, {"name": "EMO mix20, joint", "y": [v(x) for x in col(joint)], "color": "#f47230"},
-             {"name": f"one sub-model alone (mean of {P['k']})", "y": [{P["split_step"]: mean([x["start"] for x in V["sub"]]), P["pre_end"]: pre, P["end"]: dec}.get(st) for st in steps], "color": "#00b894", "gap": True},
-             {"name": "merged, then merged decay", "y": [{P["split_step"]: v(joint.get(P["split_step"])), P["pre_end"]: v(V["merged_pre"]), P["end"]: v(V["merged_decay"])}.get(st) for st in steps], "color": "#f2a600", "gap": True},
+             {"name": f"one sub-model alone (mean of {P['k']})", "y": [{**cs, P["split_step"]: mean([x["start"] for x in V["sub"]]), P["pre_end"]: pre, P["end"]: dec}.get(st) for st in steps], "color": "#00b894", "gap": True},
+             {"name": "merged, then merged decay", "y": [{**cm, P["split_step"]: v(joint.get(P["split_step"])), P["pre_end"]: v(V["merged_pre"]), P["end"]: v(V["merged_decay"])}.get(st) for st in steps], "color": "#f2a600", "gap": True},
              {"name": "split decay, then merged", "y": [{P["pre_end"]: v(V["merged_pre"]) if V["split_decay"] else None, P["end"]: v(V["split_decay"])}.get(st) for st in steps], "color": "#ee7fac", "gap": True}]
         body += line_chart([tok(st) for st in steps], S, title=f"Held-out CE through training, sub-model LR {lr} (tuning set)", y_label="held-out CE", x_label="tokens trained, all sub-models together (B)",
                            xlabels=[f"{tok(st):.0f}" for st in steps], W=760, H=400)
-        body += ("<p style='font-size:12px;color:#666'>Split models are scored only at 10B, 117B and 130B; their lines join those points and say nothing about the path between. "
-                 "A missing point or line is a run that has not finished.</p>")
+        body += ("<p style='font-size:12px;color:#666'>The split models' points between 10B and 117B come from a second set of sub-models, trained again from the same cut with checkpoints kept; "
+                 "the 117B and 130B points are the first set. A line joins the points that exist; a missing point or line is a run that has not finished.</p>")
+        if C:
+            def at(t):   # the joint EMO run at t B tokens, interpolated in log tokens between its two nearest scores
+                J = sorted((tok(k), x["val"]) for k, x in joint.items()); lo = [p for p in J if p[0] <= t + 1e-6]; hi = [p for p in J if p[0] >= t - 1e-6]
+                if not lo or not hi: return None
+                (a, ya), (b, yb) = lo[-1], hi[0]; return ya if b == a else ya + (yb - ya) * math.log(t / a) / math.log(b / a)
+            g4 = lambda x: "&ndash;" if x is None else f"{x:.4f}"; t0 = tok(P["split_step"]); rows = []
+            for m in sorted(C):
+                mg = v(C[m]["merged"]); sb = mean(C[m]["sub"]); jt = v(joint.get(m)); eq = t0 + (tok(m) - t0) / P["k"]; je = at(eq)
+                rows.append([f"{tok(m):.0f}B", g4(sb), g4(mg), g4(jt), "&ndash;" if None in (mg, jt) else f"{mg - jt:+.3f}", f"{eq:.1f}B", g4(je), "&ndash;" if None in (mg, je) else f"{mg - je:+.3f}"])
+            body += "<h4>The merged model through training</h4>" + table(["tokens, all sub-models together", "one sub-model alone (mean)", "merged", "joint EMO, same tokens", "merged minus joint",
+                    "tokens one sub-model has seen", "joint EMO at that many tokens (interpolated)", "merged minus that"], rows)
+            body += (f"<p style='font-size:12px;color:#666'>Second set of sub-models throughout (its 117B merge is the check against the first set's {f4(V['merged_pre'])}). "
+                     "Tokens one sub-model has seen = 10B joint plus a quarter of the tokens since. The joint run is scored at 10B, 20B, 30B, 50B, ...; other token counts are interpolated linearly in log tokens.</p>")
         rows = [["standard MoE, joint", "512", f4(std.get(P["split_step"])), f4(std.get(P["pre_end"])), f4(std.get(P["end"])), f4(std.get(P["end"]), "report")],
                 ["EMO mix20, joint", "512", f4(joint.get(P["split_step"])), f4(joint.get(P["pre_end"])), f4(joint.get(P["end"])), f4(joint.get(P["end"]), "report")]]
         rows += [[f"sub-model {g} alone", str(512 // P["k"]), f4(x["start"]), f4(x["pre"]), f4(x["decayed"]), f4(x["decayed"], "report")] for g, x in enumerate(V["sub"])]
