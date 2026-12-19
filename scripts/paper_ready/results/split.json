@@ -421,6 +421,14 @@
   "190735": {
    "val": 2.314318769449304,
    "report": 2.263624975382817
+  },
+  "223160": {
+   "val": 2.3063898476408022,
+   "report": 2.2544461512938283
+  },
+  "247956": {
+   "val": 2.1547837241271632,
+   "report": 2.10345450835687
   }
  },
  "jobs": {
@@ -529,11 +537,107 @@
   "mix20_k4w1_lr4.5e-4_merge223160": [],
   "mix20_k4w1_lr4.5e-4_merged_decay": [
    "01MA6WBM8Z54QMR32QRTF8V31N"
-  ]
+  ],
+  "mix20_k4_lr1.125e-4_curve_sub0": [
+   "01MA7FY7H3CP9PBXPE5F6G6DGJ"
+  ],
+  "mix20_k4_lr1.125e-4_curve_sub1": [
+   "01MA7FY9W9ZA8N7XCYGAC6FEZR"
+  ],
+  "mix20_k4_lr1.125e-4_curve_sub2": [
+   "01MA7FYC78HVWE1YEJ43GS49B5"
+  ],
+  "mix20_k4_lr1.125e-4_curve_sub3": [
+   "01MA7FYEGSK4PAR8QGAAXBPK5D"
+  ],
+  "mix20_k4_lr1.125e-4_lrs_merge38147": [],
+  "mix20_k4_lr1.125e-4_decsub_38147": [],
+  "mix20_k4_lr1.125e-4_decjoint_38147": [],
+  "mix20_k4_lr1.125e-4_lrs_merge57220": [],
+  "mix20_k4_lr1.125e-4_decsub_57220": [],
+  "mix20_k4_lr1.125e-4_decjoint_57220": [],
+  "mix20_k4_lr1.125e-4_lrs_merge95367": [],
+  "mix20_k4_lr1.125e-4_decsub_95367": [],
+  "mix20_k4_lr1.125e-4_decjoint_95367": [],
+  "mix20_k4_lr2.25e-4_curve_sub0": [
+   "01MA7FYGVKQH49E81WM495TYZV"
+  ],
+  "mix20_k4_lr2.25e-4_curve_sub1": [
+   "01MA7FYK6QWYKXHXEQV7G7Q8QF"
+  ],
+  "mix20_k4_lr2.25e-4_curve_sub2": [
+   "01MA7FYNJMVEFQPCJSSRKAHDCW"
+  ],
+  "mix20_k4_lr2.25e-4_curve_sub3": [
+   "01MA7FYRAHK2WX1DZGJP0HH7SP"
+  ],
+  "mix20_k4_lr2.25e-4_lrs_merge38147": [],
+  "mix20_k4_lr2.25e-4_decsub_38147": [],
+  "mix20_k4_lr2.25e-4_decjoint_38147": [],
+  "mix20_k4_lr2.25e-4_lrs_merge57220": [],
+  "mix20_k4_lr2.25e-4_decsub_57220": [],
+  "mix20_k4_lr2.25e-4_decjoint_57220": [],
+  "mix20_k4_lr2.25e-4_lrs_merge95367": [],
+  "mix20_k4_lr2.25e-4_decsub_95367": [],
+  "mix20_k4_lr2.25e-4_decjoint_95367": [],
+  "mix20_k4_lr4.5e-4_lrs_merge38147": [],
+  "mix20_k4_lr4.5e-4_decsub_38147": [
+   "01MA7G3NE4X6FDZV9VDXJRNHM8"
+  ],
+  "mix20_k4_lr4.5e-4_lrs_merge57220": [],
+  "mix20_k4_lr4.5e-4_decsub_57220": [
+   "01MA7G881F4HHDJ610M877DE61"
+  ],
+  "mix20_k4_lr4.5e-4_lrs_merge95367": [],
+  "mix20_k4_lr4.5e-4_decsub_95367": [
+   "01MA7GDAYC8GJQRMZE251YSGW4"
+  ],
+  "mix20_k4_lr9e-4_curve_sub0": [
+   "01MA7GDDKFYM1766WVH49TYS1H"
+  ],
+  "mix20_k4_lr9e-4_curve_sub1": [
+   "01MA7GDFY0J64JN7KEMHCQH6E8"
+  ],
+  "mix20_k4_lr9e-4_curve_sub2": [
+   "01MA7GDJJ9BZ35KGCNPSSNAPNV"
+  ],
+  "mix20_k4_lr9e-4_curve_sub3": [
+   "01MA7GDN52VNMDVPSGG21JYBGD"
+  ],
+  "mix20_k4_lr9e-4_lrs_merge38147": [],
+  "mix20_k4_lr9e-4_decsub_38147": [],
+  "mix20_k4_lr9e-4_decjoint_38147": [],
+  "mix20_k4_lr9e-4_lrs_merge57220": [],
+  "mix20_k4_lr9e-4_decsub_57220": [],
+  "mix20_k4_lr9e-4_decjoint_57220": [],
+  "mix20_k4_lr9e-4_lrs_merge95367": [],
+  "mix20_k4_lr9e-4_decsub_95367": [],
+  "mix20_k4_lr9e-4_decjoint_95367": [],
+  "mix20_k4_lr1.8e-3_curve_sub0": [
+   "01MA7GDV2F7X02BWMD26TF3576"
+  ],
+  "mix20_k4_lr1.8e-3_curve_sub1": [
+   "01MA7GDXM96KGDA3Y6FPYCF3RB"
+  ],
+  "mix20_k4_lr1.8e-3_curve_sub2": [
+   "01MA7GDZYGFEGG7PW2PX4MSV7Q"
+  ],
+  "mix20_k4_lr1.8e-3_curve_sub3": [
+   "01MA7GE2JYC2T5P3FKMW5HJFS4"
+  ],
+  "mix20_k4_lr1.8e-3_lrs_merge38147": [],
+  "mix20_k4_lr1.8e-3_decsub_38147": [],
+  "mix20_k4_lr1.8e-3_decjoint_38147": [],
+  "mix20_k4_lr1.8e-3_lrs_merge57220": [],
+  "mix20_k4_lr1.8e-3_decsub_57220": [],
+  "mix20_k4_lr1.8e-3_decjoint_57220": [],
+  "mix20_k4_lr1.8e-3_lrs_merge95367": [],
+  "mix20_k4_lr1.8e-3_decsub_95367": [],
+  "mix20_k4_lr1.8e-3_decjoint_95367": []
  },
  "takes": [
   "<b>Decay: merged decay works, split decay does not.</b> Merged at 117B and then decayed, the split model goes from 2.388 to 2.228, a gain of 0.160, the same as the standard baseline's 0.162. Decayed separately and merged afterwards it reaches only 2.351, which is worse than any one decayed sub-model alone (2.341): before the decay merging gains 0.062 over a single sub-model, after separate decays it loses 0.010.",
-  "<b>The split model ends 0.119 behind the standard baseline</b> (2.228 against 2.109 at 130B, merged decay), the same gap as before the decay (0.117). The joint EMO mix20 run, the fair reference, is 0.03 to 0.035 behind the standard MoE at every point scored so far (10B to 100B).",
+  "<b>The split model ends 0.119 behind the standard baseline</b> (2.228 against 2.109 at 130B, merged decay), the same gap as before the decay (0.117). The joint EMO mix20 run, the fair reference, ends at 2.155: 0.046 behind the standard MoE (0.03 to 0.036 before the decay), and <b>0.073 ahead of the split model</b> (0.082 at 117B, before the decay).",
   "<b>No point of divergence (20B to 100B).</b> The merged model improves at every point and never gets worse; the gap to the joint EMO run opens at once (0.056 at 20B) and then grows slowly (0.071 at 30B, 0.075 at 50B, 0.080 at 70B and at 100B). What the points do show: the merged model scores about what the <i>joint</i> model scores after the tokens that <i>one</i> sub-model has seen: within 0.002 up to 50B, then slipping slightly behind even that (+0.004 at 70B, +0.005 at 100B, table below). Read that way, training four sub-models on four times the data and merging them buys nothing over the data of one. One run; the joint reference between its scored points is interpolated.",
   "<b>Keeping the first MoE layer whole changes nothing.</b> With layer 1 left at 512 experts in every sub-model, the merged model is within 0.003 of the all-layers split at every point (better by 0.002 to 0.003 up to 70B, worse by 0.001 to 0.002 at 100B and 117B) and ends at 2.226 after merged decay against 2.228. The gap to joint training is not caused by cutting the first MoE layer."
  ]
