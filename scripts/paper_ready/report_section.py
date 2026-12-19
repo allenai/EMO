@@ -151,6 +151,10 @@ def split_card(card, table, line_chart, B):
              {"name": f"one sub-model alone (mean of {P['k']})", "y": [{**cs, P["split_step"]: mean([x["start"] for x in V["sub"]]), P["pre_end"]: pre, P["end"]: dec}.get(st) for st in steps], "color": "#00b894", "gap": True},
              {"name": "merged, then merged decay", "y": [{**cm, P["split_step"]: v(joint.get(P["split_step"])), P["pre_end"]: v(V["merged_pre"]), P["end"]: v(V["merged_decay"])}.get(st) for st in steps], "color": "#f2a600", "gap": True},
              {"name": "split decay, then merged", "y": [{P["pre_end"]: v(V["merged_pre"]) if V["split_decay"] else None, P["end"]: v(V["split_decay"])}.get(st) for st in steps], "color": "#ee7fac", "gap": True}]
+        for tag, Wv in P.get("whole", {}).items():
+            if Wv["lr"] != lr: continue
+            wc = {int(m): v(c["merged"]) for m, c in Wv["curve"].items()}
+            S.append({"name": f"MoE layer {Wv['layers']} kept whole: merged, then merged decay", "y": [{**wc, P["split_step"]: v(joint.get(P["split_step"])), P["end"]: v(Wv["merged_decay"])}.get(st) for st in steps], "color": "#7b61c9", "gap": True})
         body += line_chart([tok(st) for st in steps], S, title=f"Held-out CE through training, sub-model LR {lr} (tuning set)", y_label="held-out CE", x_label="tokens trained, all sub-models together (B)",
                            xlabels=[f"{tok(st):.0f}" for st in steps], W=760, H=400)
         body += ("<p style='font-size:12px;color:#666'>The split models' points between 10B and 117B come from a second set of sub-models, trained again from the same cut with checkpoints kept; "
@@ -168,6 +172,16 @@ def split_card(card, table, line_chart, B):
                     "tokens one sub-model has seen", "joint EMO at that many tokens (interpolated)", "merged minus that"], rows)
             body += (f"<p style='font-size:12px;color:#666'>Second set of sub-models throughout (its 117B merge is the check against the first set's {f4(V['merged_pre'])}). "
                      "Tokens one sub-model has seen = 10B joint plus a quarter of the tokens since. The joint run is scored at 10B, 20B, 30B, 50B, ...; other token counts are interpolated linearly in log tokens.</p>")
+        for tag, Wv in P.get("whole", {}).items():
+            if Wv["lr"] != lr or not C: continue
+            g4 = lambda x: "&ndash;" if x is None else f"{x:.4f}"; d3 = lambda a, b: "&ndash;" if None in (a, b) else f"{a - b:+.3f}"; rows = []
+            for m in sorted(C) + [P["end"]]:
+                a = v(V["merged_decay"]) if m == P["end"] else v(C[m]["merged"]); w = v(Wv["merged_decay"]) if m == P["end"] else v(Wv["curve"].get(str(m), {}).get("merged")); jt = v(joint.get(m))
+                sa = None if m == P["end"] else mean(C[m]["sub"]); sw = None if m == P["end"] else mean(Wv["curve"].get(str(m), {}).get("sub"))
+                rows.append([f"{tok(m):.0f}B" + (" (decayed)" if m == P["end"] else ""), g4(sa), g4(sw), g4(a), g4(w), d3(w, a), g4(jt), d3(w, jt)])
+            body += (f"<h4>Keeping MoE layer {Wv['layers']} whole in every sub-model</h4><p>Same split, except that layer {Wv['layers']} (the first MoE layer; layer 0 is dense and was never split) keeps all 512 experts in every "
+                     "sub-model and is averaged at the merge like the other shared weights. Layers 2 to 15 use the same random groups as above. Merged decay only.</p>")
+            body += table(["tokens, all sub-models together", "one sub-model alone: all layers split", "one sub-model alone: layer whole", "merged: all layers split", "merged: layer whole", "whole minus all-split", "joint EMO", "whole minus joint"], rows)
         rows = [["standard MoE, joint", "512", f4(std.get(P["split_step"])), f4(std.get(P["pre_end"])), f4(std.get(P["end"])), f4(std.get(P["end"]), "report")],
                 ["EMO mix20, joint", "512", f4(joint.get(P["split_step"])), f4(joint.get(P["pre_end"])), f4(joint.get(P["end"])), f4(joint.get(P["end"]), "report")]]
         rows += [[f"sub-model {g} alone", str(512 // P["k"]), f4(x["start"]), f4(x["pre"]), f4(x["decayed"]), f4(x["decayed"], "report")] for g, x in enumerate(V["sub"])]

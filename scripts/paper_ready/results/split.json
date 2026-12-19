@@ -197,7 +197,10 @@
      ]
     },
     "223160": {
-     "merged": null,
+     "merged": {
+      "val": 2.388194948516498,
+      "report": 2.3359075671440843
+     },
      "sub": [
       {
        "val": 2.450661937774258,
@@ -220,6 +223,180 @@
    }
   }
  },
+ "whole": {
+  "w1": {
+   "layers": "1",
+   "lr": "4.5e-4",
+   "start": [
+    {
+     "val": 2.8497997010963765,
+     "report": 2.79657431718072
+    },
+    {
+     "val": 2.8475957677846875,
+     "report": 2.796211539227925
+    },
+    {
+     "val": 2.8525306717732932,
+     "report": 2.801474696462455
+    },
+    {
+     "val": 2.8536487393992034,
+     "report": 2.7961498267397955
+    }
+   ],
+   "merged_decay": {
+    "val": 2.2261210013793895,
+    "report": 2.1746283167144402
+   },
+   "curve": {
+    "38147": {
+     "merged": {
+      "val": 2.48565203531442,
+      "report": 2.4336203054179015
+     },
+     "sub": [
+      {
+       "val": 2.570757631612632,
+       "report": 2.518641977015443
+      },
+      {
+       "val": 2.5687800828726397,
+       "report": 2.516609165647317
+      },
+      {
+       "val": 2.5702656343582246,
+       "report": 2.518281319572347
+      },
+      {
+       "val": 2.570850445087626,
+       "report": 2.5181710268852493
+      }
+     ]
+    },
+    "57220": {
+     "merged": {
+      "val": 2.4637398110409867,
+      "report": 2.4113812638465992
+     },
+     "sub": [
+      {
+       "val": 2.5376748703578014,
+       "report": 2.485363015844646
+      },
+      {
+       "val": 2.538496767655342,
+       "report": 2.4865009081429776
+      },
+      {
+       "val": 2.5376123224961065,
+       "report": 2.4852884310215133
+      },
+      {
+       "val": 2.537284398166262,
+       "report": 2.4842115770949977
+      }
+     ]
+    },
+    "95367": {
+     "merged": {
+      "val": 2.431265287005026,
+      "report": 2.379349896309102
+     },
+     "sub": [
+      {
+       "val": 2.4997006184029975,
+       "report": 2.448414746161867
+      },
+      {
+       "val": 2.498982816052468,
+       "report": 2.4470680633910917
+      },
+      {
+       "val": 2.5005789342359113,
+       "report": 2.449210892970935
+      },
+      {
+       "val": 2.5006300782150057,
+       "report": 2.448303126069582
+      }
+     ]
+    },
+    "133514": {
+     "merged": {
+      "val": 2.413071029603193,
+      "report": 2.3610655932590046
+     },
+     "sub": [
+      {
+       "val": 2.4784707616757897,
+       "report": 2.426849220952504
+      },
+      {
+       "val": 2.47750983105639,
+       "report": 2.426232790692387
+      },
+      {
+       "val": 2.4781995973143798,
+       "report": 2.426565197290308
+      },
+      {
+       "val": 2.4778894347235654,
+       "report": 2.425536433791259
+      }
+     ]
+    },
+    "190735": {
+     "merged": {
+      "val": 2.3955282313926434,
+      "report": 2.3432578541635993
+     },
+     "sub": [
+      {
+       "val": 2.4538254577377443,
+       "report": 2.4018054620932254
+      },
+      {
+       "val": 2.4549202162561885,
+       "report": 2.4027145167607245
+      },
+      {
+       "val": 2.4557858331785396,
+       "report": 2.4041505945534123
+      },
+      {
+       "val": 2.454471033099099,
+       "report": 2.4021839252879373
+      }
+     ]
+    },
+    "223160": {
+     "merged": {
+      "val": 2.3900846218216145,
+      "report": 2.337561279571823
+     },
+     "sub": [
+      {
+       "val": 2.446849069075441,
+       "report": 2.3952232683865096
+      },
+      {
+       "val": 2.4454345037925695,
+       "report": 2.3941176758693814
+      },
+      {
+       "val": 2.445791589384813,
+       "report": 2.3935089992786858
+      },
+      {
+       "val": 2.444518616231468,
+       "report": 2.3920301991707857
+      }
+     ]
+    }
+   }
+  }
+ },
  "joint": {
   "19073": {
    "val": 2.518211753974619,
@@ -236,6 +413,14 @@
   "95367": {
    "val": 2.3583275414036406,
    "report": 2.3064426768488127
+  },
+  "133514": {
+   "val": 2.3356972495920654,
+   "report": 2.283474727397209
+  },
+  "190735": {
+   "val": 2.314318769449304,
+   "report": 2.263624975382817
   }
  },
  "jobs": {
@@ -307,11 +492,49 @@
   "mix20_k4_lr4.5e-4_curve_merge223160": [],
   "mix20_k4_lr4.5e-4_curve_merged223160": [
    "01MA68RNKDDCN6S71ZKF0TRXJX"
+  ],
+  "cut_w1": [],
+  "mix20_k4w1_lr4.5e-4_sub0": [
+   "01MA6AXMD69Q8NQRY23EY0PA0S"
+  ],
+  "mix20_k4w1_lr4.5e-4_sub1": [
+   "01MA6AXPQFPM3E62VS9QK7ZWB3"
+  ],
+  "mix20_k4w1_lr4.5e-4_sub2": [
+   "01MA6AXS16B3VRK10779TESR47"
+  ],
+  "mix20_k4w1_lr4.5e-4_sub3": [
+   "01MA6AXWD60XYAQRXK7FYPW9J8"
+  ],
+  "mix20_k4w1_lr4.5e-4_merge38147": [],
+  "mix20_k4w1_lr4.5e-4_merged38147": [
+   "01MA6H2K1PTTNQM0Q82F83QQKA"
+  ],
+  "mix20_k4w1_lr4.5e-4_merge57220": [],
+  "mix20_k4w1_lr4.5e-4_merged57220": [
+   "01MA6JAMT5FTQ3P4MZSG26G3YF"
+  ],
+  "mix20_k4w1_lr4.5e-4_merge95367": [],
+  "mix20_k4w1_lr4.5e-4_merged95367": [
+   "01MA6MM3TRW6FJD3D62K0Z0AZR"
+  ],
+  "mix20_k4w1_lr4.5e-4_merge133514": [],
+  "mix20_k4w1_lr4.5e-4_merged133514": [
+   "01MA6PXJV8RSYBNJVDMYAXKPAK"
+  ],
+  "mix20_k4w1_lr4.5e-4_merge190735": [],
+  "mix20_k4w1_lr4.5e-4_merged190735": [
+   "01MA6TECT35XM6X5N4XTGVXPGW"
+  ],
+  "mix20_k4w1_lr4.5e-4_merge223160": [],
+  "mix20_k4w1_lr4.5e-4_merged_decay": [
+   "01MA6WBM8Z54QMR32QRTF8V31N"
   ]
  },
  "takes": [
   "<b>Decay: merged decay works, split decay does not.</b> Merged at 117B and then decayed, the split model goes from 2.388 to 2.228, a gain of 0.160, the same as the standard baseline's 0.162. Decayed separately and merged afterwards it reaches only 2.351, which is worse than any one decayed sub-model alone (2.341): before the decay merging gains 0.062 over a single sub-model, after separate decays it loses 0.010.",
-  "<b>The split model ends 0.119 behind the standard baseline</b> (2.228 against 2.109 at 130B, merged decay), the same gap as before the decay (0.117). The joint EMO mix20 run, the fair reference, is 0.03 to 0.035 behind the standard MoE at every point scored so far (10B to 50B).",
-  "<b>No point of divergence (20B to 100B).</b> The merged model improves at every point and never gets worse; the gap to the joint EMO run opens at once (0.056 at 20B) and then grows slowly (0.071 at 30B, 0.075 at 50B; the joint run has not reached 70B). What the points do show: the merged model scores about what the <i>joint</i> model scores after the tokens that <i>one</i> sub-model has seen: within 0.002 up to 50B, then slipping slightly behind even that (+0.004 at 70B, +0.005 at 100B, table below). Read that way, training four sub-models on four times the data and merging them buys nothing over the data of one. One run; the joint reference between its scored points is interpolated."
+  "<b>The split model ends 0.119 behind the standard baseline</b> (2.228 against 2.109 at 130B, merged decay), the same gap as before the decay (0.117). The joint EMO mix20 run, the fair reference, is 0.03 to 0.035 behind the standard MoE at every point scored so far (10B to 100B).",
+  "<b>No point of divergence (20B to 100B).</b> The merged model improves at every point and never gets worse; the gap to the joint EMO run opens at once (0.056 at 20B) and then grows slowly (0.071 at 30B, 0.075 at 50B, 0.080 at 70B and at 100B). What the points do show: the merged model scores about what the <i>joint</i> model scores after the tokens that <i>one</i> sub-model has seen: within 0.002 up to 50B, then slipping slightly behind even that (+0.004 at 70B, +0.005 at 100B, table below). Read that way, training four sub-models on four times the data and merging them buys nothing over the data of one. One run; the joint reference between its scored points is interpolated.",
+  "<b>Keeping the first MoE layer whole changes nothing.</b> With layer 1 left at 512 experts in every sub-model, the merged model is within 0.003 of the all-layers split at every point (better by 0.002 to 0.003 up to 70B, worse by 0.001 to 0.002 at 100B and 117B) and ends at 2.226 after merged decay against 2.228. The gap to joint training is not caused by cutting the first MoE layer."
  ]
 }
