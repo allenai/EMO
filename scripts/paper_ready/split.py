@@ -36,7 +36,7 @@ LRS = ["1.125e-4", "2.25e-4", "4.5e-4", "9e-4", "1.8e-3"]                       
 FULL = ["1e-3"]                                                                   # sub-model LRs (in CURVE) whose 117B merge gets the merged decay: what the ablation extrapolates to at 130B
 RP = [("rp10", 10, "1e-3")]                                                       # (tag, B tokens between re-partitions, sub-model LR): see steps()
 JOINT_LR, LRS_MID = "4.5e-4", MID[:3]                                             # merge points of the ablation: 20B, 30B, 50B in total
-WHOLE = [("w1", "1", "4.5e-4"), ("w3", "1,4,7,10,13", "1e-3")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
+WHOLE = [("w1", "1", "4.5e-4"), ("w3", "1,4,7,10,13", "1e-3"), ("w2", "1,3,5,7,9,11,13,15", "1e-3")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
 
 def steps():
@@ -108,6 +108,8 @@ def steps():
                                                           f"rm -rf {RP_}/r{r}/start " + " ".join(subs)]), [run(f"r{r}_sub{g}") for g in range(K)]
             if b1 != PRE_END: yield run(f"merged{b1}"), "train", {**e, "OLMOE3_STEPS": b1, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{RPW}/merged/step{b1}"}, [run(f"merge{b1}")]
         yield run("merged_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{RPW}/merged/step{PRE_END}"}, [run(f"merge{PRE_END}")]
+        if lr != JOINT_LR:   # the same anneal started from the LR before the split
+            yield run("merged_decjoint"), "train", {**e, "OLMOE3_LR": JOINT_LR, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{RPW}/merged/step{PRE_END}"}, [run(f"merge{PRE_END}")]
     # The reference for those decays: the joint run decayed the same way from its own checkpoints at LRS_MID.
     for m in LRS_MID:
         end = round(m / 0.9)
@@ -129,6 +131,8 @@ def steps():
             yield run(f"merge{m}"), "tool", f"{TOOLS} merge {src} --groups {B}/groups.json --step {m} --out {B}/lr{lr}/merged", [f"{run(f'sub{g}')}:{at[g]}" for g in range(K)]
             if m != PRE_END: yield run(f"merged{m}"), "train", {**e, "OLMOE3_STEPS": m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{tag}/lr{lr}/merged/step{m}"}, [run(f"merge{m}")]
         yield run("merged_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{R}/{tag}/lr{lr}/merged/step{PRE_END}"}, [run(f"merge{PRE_END}")]
+        if lr != JOINT_LR:   # the same anneal started from the LR before the split
+            yield run("merged_decjoint"), "train", {**e, "OLMOE3_LR": JOINT_LR, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{R}/{tag}/lr{lr}/merged/step{PRE_END}"}, [run(f"merge{PRE_END}")]
 
 
 def main():
