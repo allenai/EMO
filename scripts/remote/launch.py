@@ -69,10 +69,10 @@ def main():
             r = subprocess.run(["beaker", "cluster", "nodes", c, "--format", "json"], capture_output=True, text=True)
             if r.returncode: sys.exit(f"nodes of {c} failed: {(r.stdout + r.stderr)[-300:]}")
             hosts += [n["hostname"] for n in json.loads(r.stdout[r.stdout.index("["):]) if n["hostname"] not in bad]
-        t["constraints"]["hostname"] = sorted(hosts)
+        cluster = "/".join(t["constraints"].pop("cluster")); t["constraints"]["hostname"] = sorted(hosts)   # Beaker takes cluster or hostname, not both
         print(f"  keeping off {len(bad)} node(s) in {BAD_HOSTS.name}; {len(hosts)} allowed", file=sys.stderr)
-
-    print(f"{a.name}: {a.nodes} node(s) x {a.gpus} GPU, {'/'.join(t['constraints']['cluster'])}, {t['context']['priority']}, min-runtime {a.min_runtime}, {a.workspace}, {head[:9]}\n  {shlex.join(cmd)}", file=sys.stderr)
+    else: cluster = "/".join(t["constraints"]["cluster"])
+    print(f"{a.name}: {a.nodes} node(s) x {a.gpus} GPU, {cluster}, {t['context']['priority']}, min-runtime {a.min_runtime}, {a.workspace}, {head[:9]}\n  {shlex.join(cmd)}", file=sys.stderr)
     for k, e in env.items():
         if k.startswith("OLMOE3_"): print(f"  {k}={e['value']}{'' if k in new else '   (from the reference job)'}", file=sys.stderr)
     if a.dry_run: print(json.dumps(spec, indent=1)); return
