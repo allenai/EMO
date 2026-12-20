@@ -34,7 +34,7 @@ MID = [38147, 57220, 95367, 133514, 190735]                                     
 CURVE = ["4.5e-4", "1e-3"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
 LRS = ["1.125e-4", "2.25e-4", "4.5e-4", "9e-4", "1.8e-3"]                          # sub-model LR ablation (see steps()); JOINT_LR is the LR before the split
 FULL = ["1e-3"]                                                                   # sub-model LRs (in CURVE) whose 117B merge gets the merged decay: what the ablation extrapolates to at 130B
-RP = [("rp10", 10, "1e-3")]                                                       # (tag, B tokens between re-partitions, sub-model LR): see steps()
+RP = [("rp10", 10, "1e-3", ""), ("w2rp10", 10, "1e-3", "1,3,5,7,9,11,13,15")]  # 4th: MoE layers kept whole (synced by each merge);                                                     # (tag, B tokens between re-partitions, sub-model LR): see steps()
 JOINT_LR, LRS_MID = "4.5e-4", MID[:3]                                             # merge points of the ablation: 20B, 30B, 50B in total
 WHOLE = [("w1", "1", "4.5e-4"), ("w3", "1,4,7,10,13", "1e-3"), ("w2", "1,3,5,7,9,11,13,15", "1e-3")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
@@ -93,16 +93,16 @@ def steps():
     # (round r uses seed r, so round 0 is the fixed-partition cut). Within a round sub-model g trains the g-th quarter of that round's stream steps.
     # Each merged model is scored; the last round ends at 117B and its merge gets the merged decay. A round's slices and sub-model runs are deleted
     # once they are merged (the merged checkpoints are kept).
-    for tag, every, lr in RP:
+    for tag, every, lr, whole in RP:
         RP_, RPW = f"{RL}/{tag}/lr{lr}", f"{R}/{tag}/lr{lr}"; run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{RPW}/runs", "OLMOE3_WANDB_TAGS": f"split,mix20_k4{tag}"}
         Bd = [round(i * every * 1e9 / (64 * 8192)) for i in range(1, PRE_END * 64 * 8192 // int(every * 1e9) + 1)] + [PRE_END]; assert Bd[0] == JOINT_STEP
         for r, (b0, b1) in enumerate(zip(Bd, Bd[1:])):
             n = [-(-(b1 - b0) // K)] * (K - 1); n.append(b1 - b0 - sum(n)); st = [b0 + sum(n[:g]) for g in range(K)]
             src = f"paper_ready/baseline/{JOINT}/step{JOINT_STEP}" if r == 0 else f"{RP_}/merged/step{b0}"
-            yield run(f"cut{r}"), "tool", " && ".join([f"{TOOLS} partition --k {K} --seed {r} --out {RP_}/r{r}/groups.json"] + [
+            yield run(f"cut{r}"), "tool", " && ".join([f"{TOOLS} partition --k {K} --seed {r}{" --whole " + whole if whole else ""} --out {RP_}/r{r}/groups.json"] + [
                 f"{TOOLS} slice --src {src} --groups {RP_}/r{r}/groups.json --group {g} --step {st[g]} --out {RP_}/r{r}/start/g{g}" for g in range(K)]), [f"joint:{JOINT_STEP}" if r == 0 else run(f"merge{b0}")]
             for g in range(K):
-                yield run(f"r{r}_sub{g}"), "train", {**e, "OLMOE3_NUM_EXPERTS": 512 // K, "OLMOE3_STEPS": st[g] + n[g], "OLMOE3_LOAD_PATH": f"{RPW}/r{r}/start/g{g}/step{st[g]}"}, [run(f"cut{r}")]
+                yield run(f"r{r}_sub{g}"), "train", {**e, "OLMOE3_NUM_EXPERTS": 512 // K, **({"OLMOE3_WHOLE_LAYERS": whole} if whole else {}), "OLMOE3_STEPS": st[g] + n[g], "OLMOE3_LOAD_PATH": f"{RPW}/r{r}/start/g{g}/step{st[g]}"}, [run(f"cut{r}")]
             subs = [f"{RP_}/runs/{run(f'r{r}_sub{g}')}" for g in range(K)]
             yield run(f"merge{b1}"), "tool", " && ".join([f"{TOOLS} merge {' '.join(f'--src {subs[g]}/step{st[g] + n[g]}' for g in range(K))} --groups {RP_}/r{r}/groups.json --step {b1} --out {RP_}/merged",
                                                           f"rm -rf {RP_}/r{r}/start " + " ".join(subs)]), [run(f"r{r}_sub{g}") for g in range(K)]
