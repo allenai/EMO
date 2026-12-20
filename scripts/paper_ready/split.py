@@ -34,7 +34,7 @@ MID = [38147, 57220, 95367, 133514, 190735]                                     
 CURVE = ["4.5e-4", "1e-3"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
 LRS = ["1.125e-4", "2.25e-4", "4.5e-4", "9e-4", "1.8e-3"]                          # sub-model LR ablation (see steps()); JOINT_LR is the LR before the split
 FULL = ["1e-3"]                                                                   # sub-model LRs (in CURVE) whose 117B merge gets the merged decay: what the ablation extrapolates to at 130B
-RP = [("rp10", 10, "4.5e-4")]                                                     # (tag, B tokens between re-partitions, sub-model LR): see steps()
+RP = [("rp10", 10, "1e-3")]                                                       # (tag, B tokens between re-partitions, sub-model LR): see steps()
 JOINT_LR, LRS_MID = "4.5e-4", MID[:3]                                             # merge points of the ablation: 20B, 30B, 50B in total
 WHOLE = [("w1", "1", "4.5e-4"), ("w3", "1,4,7,10,13", "1e-3")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
@@ -94,7 +94,7 @@ def steps():
     # Each merged model is scored; the last round ends at 117B and its merge gets the merged decay. A round's slices and sub-model runs are deleted
     # once they are merged (the merged checkpoints are kept).
     for tag, every, lr in RP:
-        RP_, RPW = f"{RL}/{tag}", f"{R}/{tag}"; run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{RPW}/runs", "OLMOE3_WANDB_TAGS": f"split,mix20_k4{tag}"}
+        RP_, RPW = f"{RL}/{tag}/lr{lr}", f"{R}/{tag}/lr{lr}"; run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{RPW}/runs", "OLMOE3_WANDB_TAGS": f"split,mix20_k4{tag}"}
         Bd = [round(i * every * 1e9 / (64 * 8192)) for i in range(1, PRE_END * 64 * 8192 // int(every * 1e9) + 1)] + [PRE_END]; assert Bd[0] == JOINT_STEP
         for r, (b0, b1) in enumerate(zip(Bd, Bd[1:])):
             n = [-(-(b1 - b0) // K)] * (K - 1); n.append(b1 - b0 - sum(n)); st = [b0 + sum(n[:g]) for g in range(K)]
