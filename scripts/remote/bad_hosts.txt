@@ -5,3 +5,5 @@ jupiter-cs-aus-198.reviz.ai2.in
 jupiter-cs-aus-200.reviz.ai2.in
 jupiter-cs-aus-209.reviz.ai2.in
 jupiter-cs-aus-227.reviz.ai2.in
+jupiter-cs-aus-211.reviz.ai2.in
+jupiter-cs-aus-220.reviz.ai2.in
