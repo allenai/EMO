@@ -1,0 +1,7 @@
+# Nodes launch.py keeps jobs off (one hostname per line). Remove a line once the node is healthy again.
+# 2026-12-20: container start fails with "path does not exist: /net/weka/oe-training/oe-training-default"
+jupiter-cs-aus-163.reviz.ai2.in
+jupiter-cs-aus-198.reviz.ai2.in
+jupiter-cs-aus-200.reviz.ai2.in
+jupiter-cs-aus-209.reviz.ai2.in
+jupiter-cs-aus-227.reviz.ai2.in

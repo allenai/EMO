@@ -18,6 +18,7 @@ REF_SINGLE = "01M8X8CX6K24MEXP217PH6QQ4C"   # joint4e4-evals (2026-12-03), 1 nod
 REF_MULTI = "01M8T0ZAB4ENHVRYZ4TWMHEP8Y"    # olmoe3_275m_mix20_lr4e-4_130b training (2026-12-02), 4 nodes x 8 GPUs, torchrun
 # where the recipe reads data and writes checkpoints: the same for every run
 PATHS = {"OLMOE3_DATA_ROOT", "OLMOE3_SAVE_ROOT", "OLMOE3_WORK_DIR"}
+BAD_HOSTS = Path(__file__).with_name("bad_hosts.txt")   # nodes to keep jobs off
 
 
 def git(*args): return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
@@ -60,6 +61,16 @@ def main():
         new[k] = v
     env |= {k: {"name": k, "value": str(v)} for k, v in new.items()}
     t["envVars"] = list(env.values()); spec["tasks"] = [t]; spec["description"] = f"{a.name} ({head[:9]})"
+
+    bad = {l.strip() for l in BAD_HOSTS.read_text().splitlines() if l.strip() and not l.startswith("#")} if BAD_HOSTS.exists() else set()
+    if bad:   # Beaker has no "not this node": name every other node of the cluster(s) instead
+        hosts = []
+        for c in t["constraints"]["cluster"]:
+            r = subprocess.run(["beaker", "cluster", "nodes", c, "--format", "json"], capture_output=True, text=True)
+            if r.returncode: sys.exit(f"nodes of {c} failed: {(r.stdout + r.stderr)[-300:]}")
+            hosts += [n["hostname"] for n in json.loads(r.stdout[r.stdout.index("["):]) if n["hostname"] not in bad]
+        t["constraints"]["hostname"] = sorted(hosts)
+        print(f"  keeping off {len(bad)} node(s) in {BAD_HOSTS.name}; {len(hosts)} allowed", file=sys.stderr)
 
     print(f"{a.name}: {a.nodes} node(s) x {a.gpus} GPU, {'/'.join(t['constraints']['cluster'])}, {t['context']['priority']}, min-runtime {a.min_runtime}, {a.workspace}, {head[:9]}\n  {shlex.join(cmd)}", file=sys.stderr)
     for k, e in env.items():
