@@ -36,7 +36,7 @@ LRS = ["1.125e-4", "2.25e-4", "4.5e-4", "9e-4", "1.8e-3"]                       
 FULL = ["1e-3"]                                                                   # sub-model LRs (in CURVE) whose 117B merge gets the merged decay: what the ablation extrapolates to at 130B
 RP = [("rp10", 10, "4.5e-4")]                                                     # (tag, B tokens between re-partitions, sub-model LR): see steps()
 JOINT_LR, LRS_MID = "4.5e-4", MID[:3]                                             # merge points of the ablation: 20B, 30B, 50B in total
-WHOLE = [("w1", "1", "4.5e-4")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
+WHOLE = [("w1", "1", "4.5e-4"), ("w3", "1,4,7,10,13", "1e-3")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
 
 def steps():
