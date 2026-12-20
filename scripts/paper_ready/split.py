@@ -31,9 +31,10 @@ TOOLS = "paper_ready/tools_venv/bin/python scripts/paper_ready/split_tools.py"
 EMO = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": "split,mix20_k4"}
 VARIANTS = ["4.5e-4"]                                                             # sub-model LRs
 MID = [38147, 57220, 95367, 133514, 190735]                                       # 20B..100B in total: where the joint runs are scored
-CURVE = ["4.5e-4"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
+CURVE = ["4.5e-4", "1e-3"]                                                                # sub-model LRs with a merged score at each of MID (see steps())
 LRS = ["1.125e-4", "2.25e-4", "4.5e-4", "9e-4", "1.8e-3"]                          # sub-model LR ablation (see steps()); JOINT_LR is the LR before the split
-FULL = ["9e-4"]                                                                   # sub-model LRs continued to 130B
+FULL = ["1e-3"]                                                                   # sub-model LRs (in CURVE) whose 117B merge gets the merged decay: what the ablation extrapolates to at 130B
+RP = [("rp10", 10, "4.5e-4")]                                                     # (tag, B tokens between re-partitions, sub-model LR): see steps()
 JOINT_LR, LRS_MID = "4.5e-4", MID[:3]                                             # merge points of the ablation: 20B, 30B, 50B in total
 WHOLE = [("w1", "1", "4.5e-4")]                                                   # (tag, MoE layers kept whole in every sub-model, sub-model LR): see steps()
 
@@ -82,17 +83,31 @@ def steps():
             yield run(f"lrs_merge{m}"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {m} --out {RL}/{v}/lrs/merged", [f"{run(f'curve_sub{g}')}:{A[g] + o}" for g in range(K)]
             for frm, peak in [("sub", lr)] + ([("joint", JOINT_LR)] if lr != JOINT_LR else []):
                 yield run(f"dec{frm}_{m}"), "train", {**e, "OLMOE3_LR": peak, "OLMOE3_STEPS": end, "OLMOE3_DECAY_STEPS": end - m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{R}/{v}/lrs/merged/step{m}"}, [run(f"lrs_merge{m}")]
-    # The LR the ablation points to at 130B, run to the end: its sub-models continue from their 50B checkpoints to 117B (checkpoints at 70B and 100B
-    # in total as in the curve set), are merged, and the merged model decays over the last 10% from the sub-model LR and from the joint LR.
+    # The sub-model LR the ablation extrapolates to at 130B, run to the end: a curve set at that LR (above), whose 117B merge decays over the last 10%
+    # from the sub-model LR and from the joint LR.
     for lr in FULL:
-        v = f"lr{lr}"; run = lambda n: f"mix20_k4_{v}_{n}"; e = {**EMO, "OLMOE3_SAVE_ROOT": f"{R}/runs", "OLMOE3_WANDB_TAGS": "split,mix20_k4,sub_lr"}; o0 = (LRS_MID[-1] - JOINT_STEP) // K
-        for g in range(K):
-            yield run(f"full_sub{g}"), "train", {**e, "OLMOE3_LR": lr, "OLMOE3_NUM_EXPERTS": 512 // K, "OLMOE3_STEPS": A[g] + N_PRE[g], "OLMOE3_FIXED_STEPS": ",".join(str(A[g] + (m - JOINT_STEP) // K) for m in MID[3:]),
-                                                 "OLMOE3_LOAD_PATH": f"{R}/runs/{run(f'curve_sub{g}')}/step{A[g] + o0}"}, [f"{run(f'curve_sub{g}')}:{A[g] + o0}"]
-        src = " ".join(f"--src {RL}/runs/{run(f'full_sub{g}')}/step{A[g] + N_PRE[g]}" for g in range(K))
-        yield run("full_merge"), "tool", f"{TOOLS} merge {src} --groups {RL}/groups.json --step {PRE_END} --out {RL}/{v}/full/merged", [run(f"full_sub{g}") for g in range(K)]
+        v = f"lr{lr}"; run = lambda n: f"mix20_k4_{v}_{n}"; e = {**EMO, "OLMOE3_SAVE_ROOT": f"{R}/runs", "OLMOE3_WANDB_TAGS": "split,mix20_k4,sub_lr"}
         for frm, peak in [("sub", lr), ("joint", JOINT_LR)]:
-            yield run(f"full_dec{frm}"), "train", {**e, "OLMOE3_LR": peak, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{R}/{v}/full/merged/step{PRE_END}"}, [run("full_merge")]
+            yield run(f"full_dec{frm}"), "train", {**e, "OLMOE3_LR": peak, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{R}/{v}/curve/merged/step{PRE_END}"}, [run(f"curve_merge{PRE_END}")]
+    # Re-partitioning: every `every` B tokens the four sub-models are merged and the merged model is cut again along a newly drawn random partition
+    # (round r uses seed r, so round 0 is the fixed-partition cut). Within a round sub-model g trains the g-th quarter of that round's stream steps.
+    # Each merged model is scored; the last round ends at 117B and its merge gets the merged decay. A round's slices and sub-model runs are deleted
+    # once they are merged (the merged checkpoints are kept).
+    for tag, every, lr in RP:
+        RP_, RPW = f"{RL}/{tag}", f"{R}/{tag}"; run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; e = {**EMO, "OLMOE3_LR": lr, "OLMOE3_SAVE_ROOT": f"{RPW}/runs", "OLMOE3_WANDB_TAGS": f"split,mix20_k4{tag}"}
+        Bd = [round(i * every * 1e9 / (64 * 8192)) for i in range(1, PRE_END * 64 * 8192 // int(every * 1e9) + 1)] + [PRE_END]; assert Bd[0] == JOINT_STEP
+        for r, (b0, b1) in enumerate(zip(Bd, Bd[1:])):
+            n = [-(-(b1 - b0) // K)] * (K - 1); n.append(b1 - b0 - sum(n)); st = [b0 + sum(n[:g]) for g in range(K)]
+            src = f"paper_ready/baseline/{JOINT}/step{JOINT_STEP}" if r == 0 else f"{RP_}/merged/step{b0}"
+            yield run(f"cut{r}"), "tool", " && ".join([f"{TOOLS} partition --k {K} --seed {r} --out {RP_}/r{r}/groups.json"] + [
+                f"{TOOLS} slice --src {src} --groups {RP_}/r{r}/groups.json --group {g} --step {st[g]} --out {RP_}/r{r}/start/g{g}" for g in range(K)]), [f"joint:{JOINT_STEP}" if r == 0 else run(f"merge{b0}")]
+            for g in range(K):
+                yield run(f"r{r}_sub{g}"), "train", {**e, "OLMOE3_NUM_EXPERTS": 512 // K, "OLMOE3_STEPS": st[g] + n[g], "OLMOE3_LOAD_PATH": f"{RPW}/r{r}/start/g{g}/step{st[g]}"}, [run(f"cut{r}")]
+            subs = [f"{RP_}/runs/{run(f'r{r}_sub{g}')}" for g in range(K)]
+            yield run(f"merge{b1}"), "tool", " && ".join([f"{TOOLS} merge {' '.join(f'--src {subs[g]}/step{st[g] + n[g]}' for g in range(K))} --groups {RP_}/r{r}/groups.json --step {b1} --out {RP_}/merged",
+                                                          f"rm -rf {RP_}/r{r}/start " + " ".join(subs)]), [run(f"r{r}_sub{g}") for g in range(K)]
+            if b1 != PRE_END: yield run(f"merged{b1}"), "train", {**e, "OLMOE3_STEPS": b1, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{RPW}/merged/step{b1}"}, [run(f"merge{b1}")]
+        yield run("merged_decay"), "train", {**e, "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DECAY, "OLMOE3_LOAD_PATH": f"{RPW}/merged/step{PRE_END}"}, [run(f"merge{PRE_END}")]
     # The reference for those decays: the joint run decayed the same way from its own checkpoints at LRS_MID.
     for m in LRS_MID:
         end = round(m / 0.9)
