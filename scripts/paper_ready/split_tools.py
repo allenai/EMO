@@ -91,7 +91,7 @@ def main():
                 assert str(l) in groups and sd[key].numel() % E == 0, key
                 sd[key] = sd[key].view(E, -1)[torch.tensor(groups[str(l)][a.group])].reshape(-1).contiguous(); n += 1
         assert n == 9 * len(groups), n
-        print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step, batch_tokens=a.batch_seqs * 8192)); return
+        print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step, ranks=max(64, a.batch_seqs // 2), batch_tokens=a.batch_seqs * 8192)); return
     assert len(a.src) == G["k"], "one --src per group, in group order"
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
     base = load(a.base) if a.shared_scale != 1.0 else None; scaled = same = 0
