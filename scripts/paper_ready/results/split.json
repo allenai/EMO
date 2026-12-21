@@ -1350,12 +1350,27 @@
      "val": 2.360985400106192,
      "report": 2.308974995962534
     },
-    "190735": null,
-    "209808": null,
-    "223160": null
+    "190735": {
+     "val": 2.353904110880731,
+     "report": 2.301985948808975
+    },
+    "209808": {
+     "val": 2.3477199203122305,
+     "report": 2.295639027776534
+    },
+    "223160": {
+     "val": 2.340163493085987,
+     "report": 2.288136562448381
+    }
    },
-   "dec_sub": null,
-   "dec_joint": null
+   "dec_sub": {
+    "val": 2.220801310350641,
+    "report": 2.1688630089698004
+   },
+   "dec_joint": {
+    "val": 2.202556492952709,
+    "report": 2.150794556847483
+   }
   }
  ],
  "long_takes": [
@@ -1363,7 +1378,7 @@
   "<b>Decay the merged model from 4.5e-4, not from 1e-3.</b> In every finished run the decay from 4.5e-4 ends 0.010 to 0.014 lower.",
   "<b>Re-partitioning alone does nothing.</b> Merging and redrawing the partition every 10B with all layers split ends at 2.2157, against 2.2168 for the fixed partition, and the two curves agree within 0.003 throughout.",
   "<b>Whole layers without syncing drift apart, and the decay hides it.</b> Before decay the merged model gets worse the longer the copies train alone: with 8 whole layers it rises from 2.468 at 50B to 2.543 at 117B, with 5 from 2.456 to 2.482, while the all-layers split keeps falling. After the merged decay all three end within 0.005 of each other (2.2120, 2.2124, 2.2168).",
-  "<b>Whole layers with a merge every 10B is the first variant that changes the curve (in progress).</b> Same 8 whole layers, same LR: 2.380 at 70B against 2.483 without the merges and 2.445 for the all-layers split. Its 130B score is not in yet, and the unsynced runs show that differences before decay need not survive it."
+  "<b>Whole layers with a merge every 10B is the best split so far, and still 0.048 behind joint.</b> Same 8 whole layers, same LR: before decay it reaches 2.340 at 117B against 2.543 without the merges and 2.422 for the all-layers split. After the merged decay from 4.5e-4 it ends at 2.2026, against 2.2120 for the best unsynced run and 2.1548 for joint EMO. Most of the lead before decay (0.08) does not survive it (0.010)."
  ],
  "joint": {
   "19073": {
@@ -2285,22 +2300,68 @@
    "01MABY19YQH83JP7ZGQR29XK8N"
   ],
   "mix20_k4w2rp10_lr1e-3_merge190735": [],
-  "mix20_k4w2rp10_lr1e-3_merged190735": [],
+  "mix20_k4w2rp10_lr1e-3_merged190735": [
+   "01MAC0WZVPS2GD6QCK108ES66B"
+  ],
   "mix20_k4w2rp10_lr1e-3_cut9": [],
-  "mix20_k4w2rp10_lr1e-3_r9_sub0": [],
-  "mix20_k4w2rp10_lr1e-3_r9_sub1": [],
-  "mix20_k4w2rp10_lr1e-3_r9_sub2": [],
-  "mix20_k4w2rp10_lr1e-3_r9_sub3": [],
+  "mix20_k4w2rp10_lr1e-3_r9_sub0": [
+   "01MAC1AREECR33Y57Y06KYAH19"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r9_sub1": [
+   "01MAC1B3N99MWV3WGKMG1YKQVG"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r9_sub2": [
+   "01MAC1BA25P2KSZNNSBX0C51TR"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r9_sub3": [
+   "01MAC1BGGQ4X0JYWCYQ0S3S6FQ"
+  ],
   "mix20_k4w2rp10_lr1e-3_merge209808": [],
-  "mix20_k4w2rp10_lr1e-3_merged209808": [],
+  "mix20_k4w2rp10_lr1e-3_merged209808": [
+   "01MAC48M74D85SZ6GX62KG2FJ0"
+  ],
   "mix20_k4w2rp10_lr1e-3_cut10": [],
-  "mix20_k4w2rp10_lr1e-3_r10_sub0": [],
-  "mix20_k4w2rp10_lr1e-3_r10_sub1": [],
-  "mix20_k4w2rp10_lr1e-3_r10_sub2": [],
-  "mix20_k4w2rp10_lr1e-3_r10_sub3": [],
+  "mix20_k4w2rp10_lr1e-3_r10_sub0": [
+   "01MAC4R2EWP6K6HNRSNT50PJA3"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r10_sub1": [
+   "01MAC4RE49HATWWGZEYSRZR963"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r10_sub2": [
+   "01MAC4RM583JR2YJNRGQJB7CVA"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r10_sub3": [
+   "01MAC4RTMSSP36BYFNZF7ZG0MX"
+  ],
   "mix20_k4w2rp10_lr1e-3_merge223160": [],
-  "mix20_k4w2rp10_lr1e-3_merged_decay": [],
-  "mix20_k4w2rp10_lr1e-3_merged_decjoint": []
+  "mix20_k4w2rp10_lr1e-3_merged_decay": [
+   "01MAC986WCJM3PBAHMDMSDN3GF",
+   "01MACB5P6X6VXB1W4T8JE3ZGK0",
+   "01MACBWCWK0WXCX7HCD9KB4SYM",
+   "01MACCK3PEE3Y8NTG4J27ZXX03",
+   "01MACD9T9RG37ZC10V59K2VG3M",
+   "01MACE6ARJSGTKVH36FH87E5WH",
+   "01MACEXFD4SDYG20EZ9S36QK2B",
+   "01MACFMBPTDRZ463RKHBS7PD2M",
+   "01MACGGMSD429RAME0963F7XD8",
+   "01MACH7BQF9F79YB8GTTYS47V5",
+   "01MACHY2C6Z0YWGHF98ATA5WMD",
+   "01MACJMS468W5SEDJ6GWA0Y1YE"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merged_decjoint": [
+   "01MAC98D4954EYB0D3NTT4KH5Y",
+   "01MACBBG168D27VBT68YWRA07B",
+   "01MACC7RZQMQYP96FV3X4VPTNS",
+   "01MACD41VRMCDTWQYJ8PCBJKYD",
+   "01MACDTQK1S67S3GZ1TVPD3JMM",
+   "01MACEHQ0RDX0V4R5D6QJ98P6C",
+   "01MACF38VBHW0MGJHSJV4P9AA6",
+   "01MACFT5Q56GQ02Z5B47XNJ8NE",
+   "01MACGGW4VFGKH5XA4SGRAVKPR",
+   "01MACH7K294C8T9JYBQ9N0P1Z4",
+   "01MACHY9QX8DTHDDN4BGMYWJD1",
+   "01MACJN4MCB0WBHFHQ2YZQ85FP"
+  ]
  },
  "takes": [
   "<b>Decay: merged decay works, split decay does not.</b> Merged at 117B and then decayed, the split model goes from 2.388 to 2.228, a gain of 0.160, the same as the standard baseline's 0.162. Decayed separately and merged afterwards it reaches only 2.351, which is worse than any one decayed sub-model alone (2.341): before the decay merging gains 0.062 over a single sub-model, after separate decays it loses 0.010.",
