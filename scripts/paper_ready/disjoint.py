@@ -55,6 +55,7 @@ EXPS = [
     dict(tag="bs16", bs=16, note="sub-models at batch 16: 4x the optimizer steps on the same quarter of the data (as many steps as the joint run), LR 4.5e-4"),
     dict(tag="bs16_lr2.25e-4", bs=16, lr="2.25e-4", note="same, sub-model LR halved"),
     dict(tag="noop", rounds=0, note="control: no 10B-20B phase at all, the 10B joint model annealed directly. What the split phase is worth"),
+    dict(tag="soup_bs16", whole=ALL, bs=16, note="soup with batch-16 copies: is the cost of parallel training (0.033) the missing optimizer steps?"),
     dict(tag="frz_experts", env={"OLMOE3_LR_MULT": "experts=0,router=0"}, note="sub-models train only the trunk; experts and routers stay the 10B ones"),
     dict(tag="soup_r4", whole=ALL, rounds=4, note="4 full copies, averaged every 2.5B"),
     dict(tag="r4", rounds=4, note="all layers split, merged every 2.5B, same partition"),
