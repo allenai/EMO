@@ -47,7 +47,7 @@ def load(step_dir):
     return dict(zip(keys, (t.clone() for t in load_keys(d, keys))))
 
 
-def write(sd, src, out, step, ranks=64):
+def write(sd, src, out, step, ranks=64, batch_tokens=BATCH_TOKENS):
     """<out>/step<step>: model_and_optim from sd (or a symlink to src's when sd is None) + src's trainer state pinned to `step`."""
     import torch.distributed.checkpoint as dcp
     src, d = Path(src), Path(out) / f"step{step}"
@@ -56,8 +56,8 @@ def write(sd, src, out, step, ranks=64):
     if sd is None: os.symlink(os.path.relpath((src / "model_and_optim").resolve(), d), d / "model_and_optim")   # relative: the tree is mounted elsewhere on the workers
     else: dcp.save(sd, checkpoint_id=str(d / "model_and_optim"))
     st = torch.load(src / "train/rank0.pt", map_location="cpu", weights_only=False)
-    st["global_step"] = step; st["global_train_tokens_seen"] = step * BATCH_TOKENS; st["callbacks"] = {}
-    st["data_loader"]["batches_processed"] = step; st["data_loader"]["tokens_processed"] = step * BATCH_TOKENS
+    st["global_step"] = step; st["global_train_tokens_seen"] = step * batch_tokens; st["callbacks"] = {}
+    st["data_loader"]["batches_processed"] = step; st["data_loader"]["tokens_processed"] = step * batch_tokens
     for r in range(ranks): torch.save(st, d / f"train/rank{r}.pt")
     for f in (".metadata.json", "config.json", "data_paths.txt"):
         if (src / f).exists(): shutil.copy(src / f, d / f)
@@ -69,6 +69,7 @@ def main():
     ap.add_argument("--k", type=int, default=4); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--whole", default="", help="partition: comma list of MoE layers kept whole (every group holds all their experts; merge averages them like any shared tensor)")
     ap.add_argument("--src", type=Path, action="append"); ap.add_argument("--groups", type=Path); ap.add_argument("--group", type=int); ap.add_argument("--step", type=int)
+    ap.add_argument("--batch-seqs", type=int, default=64, help="slice: the batch (sequences) of the run that will load this slice; --step counts batches of that size")
     ap.add_argument("--base", type=Path, help="merge: the checkpoint the sub-models were cut from (needed by --shared-scale)")
     ap.add_argument("--shared-scale", type=float, default=1.0, help="merge: every averaged weight becomes base + s * (mean - base); 1 is the plain mean, K the sum of the sub-models' updates. Adam state is the mean")
     ap.add_argument("--same-as", type=Path, help="merge: fail unless every model tensor equals this checkpoint's (merging untouched slices must give back the model)")
@@ -90,7 +91,7 @@ def main():
                 assert str(l) in groups and sd[key].numel() % E == 0, key
                 sd[key] = sd[key].view(E, -1)[torch.tensor(groups[str(l)][a.group])].reshape(-1).contiguous(); n += 1
         assert n == 9 * len(groups), n
-        print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step)); return
+        print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step, batch_tokens=a.batch_seqs * 8192)); return
     assert len(a.src) == G["k"], "one --src per group, in group order"
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
     base = load(a.base) if a.shared_scale != 1.0 else None; scaled = same = 0

@@ -83,7 +83,7 @@ FULL_ATTENTION_LAYERS = tuple(range(7, N_LAYERS, 8))
 EXPECTED_PARAMS = (279_993_216, 225_401_728, 3_582_638_976)   # active, active non-embedding, total: the ladder's own guard
 
 # ---- recipe ----------------------------------------------------------------------------------------------------------------------------------
-SEQ_LEN, BATCH_SEQS, WARMUP = 8192, 64, 2000
+SEQ_LEN, BATCH_SEQS, WARMUP = 8192, int(env("OLMOE3_BATCH_SEQS", "64")), 2000   # 64 everywhere but the disjoint loop's small-batch sub-models
 BATCH = SEQ_LEN * BATCH_SEQS
 LOADER_SEED = 928_543_231
 LR, STEPS, DECAY = float(env("OLMOE3_LR", "nan")), int(env("OLMOE3_STEPS", "0")), int(env("OLMOE3_DECAY_STEPS", "0"))

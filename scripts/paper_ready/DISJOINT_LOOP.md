@@ -33,6 +33,8 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 
 (newest first; one line per finished experiment, then what it changed in the plan)
 
+- 2026-12-21 `frz_trunk` 2.3869 (merged 2.5026 before the anneal; the merge confirmed 370 trunk tensors identical in all sub-models): worse than the plain split by 0.008, so the averaged trunk updates help a little and the trunk merge is not what costs. `m_s4_lr4.5e-4` 2.3929: worse again than 1x and 2x. Noted from the soup's sub-models: a full copy trained on its quarter goes 2.5182 -> 2.487 in 4,768 steps, i.e. **every sub-model takes a quarter of the joint run's optimizer steps**. Next: `bs16` (sub-models at batch 16, 19,074 steps each on the same quarter, 1 node) at two LRs, and `noop` (anneal the 10B model directly) to measure what the split phase is worth at all.
+- 2026-12-21 pipeline bug: the param-group check added with OLMOE3_LR_MULT rejected runs without a multiplier; `base` and `soup` sub-models crashed at start 10-12 times each. Fixed in be2338bd4.
 - 2026-12-21 `m_s2_lr4.5e-4` 2.3781, `m_s2_lr2.25e-4` 2.3770, `m_s4_lr4.5e-4` (merged model broken, 8.58 before the anneal): scaling the mean update of the shared weights by 2 makes the merged model much worse before the anneal (2.61 against 2.49) and changes nothing after it (2.3785 / 2.3726 with the plain mean). **The anneal lands on about 2.378 whatever the merge does to the shared weights**, so the gap is not a too-small step of the averaged weights. Next: find which part carries the gap (frozen trunk, frozen experts, soup).
 
 ## Ideas not tried yet

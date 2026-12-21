@@ -201,13 +201,13 @@ def main():
                 X[-1].update(ok=r.returncode == 0, tail=(r.stdout + r.stderr)[-1500:]); save(); status = "DONE" if r.returncode == 0 else "FAILED (see split.json)"
                 if r.returncode == 0: done.add(name)
             else:
-                mr = spec.pop("_MIN_RUNTIME", None); e = {**L.ENV, **spec, "OLMOE3_RANK_MB": 2}
-                r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/launch.py"), "--name", f"paper-{name}-{time.strftime('%m%d%H%M%S')}", "--nodes", "4", "--torchrun", "--image", L.IMAGE,
+                mr = spec.pop("_MIN_RUNTIME", None); nn = str(spec.pop("_NODES", 4)); e = {**L.ENV, **spec, "OLMOE3_RANK_MB": 2}
+                r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/launch.py"), "--name", f"paper-{name}-{time.strftime('%m%d%H%M%S')}", "--nodes", nn, "--torchrun", "--image", L.IMAGE,
                                     "--min-runtime", mr or ("8h" if "DECAY" not in "".join(spec) and int(spec["OLMOE3_STEPS"]) != END else "4h"), *[y for k, v in e.items() for y in ("--env", f"{k}={v}")], "--",
                                     "python", "scripts/paper_ready/tiny275m.py", "train", name, "ai2/jupiter"], capture_output=True, text=True)
                 m = re.search(r"beaker.org/ex/(\w+)", r.stdout)
                 if not m: sys.exit(f"{name}: {r.stdout}{r.stderr}")
-                X.append({"id": m.group(1), "nodes": 4, "state": "queued"}); save(); status = f"submitted: https://beaker.org/ex/{m.group(1)}"
+                X.append({"id": m.group(1), "nodes": int(nn), "state": "queued"}); save(); status = f"submitted: https://beaker.org/ex/{m.group(1)}"
         print(f"{name:34s} {status:30s} {info}")
 
 
