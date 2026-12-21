@@ -161,8 +161,22 @@ def main():
         E = {str(m): str(round(m / 0.9)) for m in LRS_MID}; one = lambda n, m: {"pre": ce(n, m), "end": ce(n, E[str(m)])}
         G = {"joint_lr": JOINT_LR, "lrs": LRS, "mid": LRS_MID, "end": E, "joint": {str(m): one(f"mix20_joint_dec_{m}", m) for m in LRS_MID},
              "runs": {lr: {str(m): {"sub": one(f"mix20_k4_lr{lr}_decsub_{m}", m), "joint": one(f"mix20_k4_lr{lr}_dec{'sub' if lr == JOINT_LR else 'joint'}_{m}", m)} for m in LRS_MID} for lr in LRS}}
+        # the 130B runs at a raised sub-model LR: merged scores before decay at every merge point, then the merged anneal from that LR and from JOINT_LR
+        def long(label, lr, curve, decs):   # curve: step -> candidate (run name) list; decs: (from sub LR, from JOINT_LR) run names
+            c = {str(m): next((x for x in (ce(n, m) for n in names) if x), None) for m, names in curve.items()}
+            return {"label": label, "lr": lr, "curve": c, "dec_sub": ce(decs[0], END), "dec_joint": ce(decs[1], END)}
+        Lg = []
+        for lr in FULL:
+            Lg.append(long("all layers split, fixed partition", lr, {m: [f"mix20_k4_lr{lr}_curve_merged{m}"] for m in MID + [PRE_END]}, (f"mix20_k4_lr{lr}_full_decsub", f"mix20_k4_lr{lr}_full_decjoint")))
+        for tag, whole, lr in WHOLE:
+            if lr == JOINT_LR: continue
+            run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"
+            Lg.append(long(f"MoE layers {whole} whole, fixed partition, never synced", lr, {m: [run(f"merged{m}"), run("merged_decay")] for m in MID + [PRE_END]}, (run("merged_decay"), run("merged_decjoint"))))
+        for tag, every, lr, whole in RP:
+            run = lambda n: f"mix20_k4{tag}_lr{lr}_{n}"; Bd = [round(i * every * 1e9 / (64 * 8192)) for i in range(2, PRE_END * 64 * 8192 // int(every * 1e9) + 1)] + [PRE_END]
+            Lg.append(long((f"MoE layers {whole} whole" if whole else "all layers split") + f", merged and re-partitioned every {every}B", lr, {m: [run(f"merged{m}"), run("merged_decay")] for m in Bd}, (run("merged_decay"), run("merged_decjoint"))))
         f = Path(__file__).parent / "results/split.json"; old = json.loads(f.read_text()) if f.exists() else {}
-        f.write_text(json.dumps({"k": K, "split_step": JOINT_STEP, "pre_end": PRE_END, "end": END, "variants": V, "whole": W, "lrs": G, "lrs_takes": old.get("lrs_takes", []),
+        f.write_text(json.dumps({"k": K, "split_step": JOINT_STEP, "pre_end": PRE_END, "end": END, "variants": V, "whole": W, "lrs": G, "lrs_takes": old.get("lrs_takes", []), "long": Lg, "long_takes": old.get("long_takes", []),
                                  "joint": {k: pick(v) for k, v in sorted(((k, v) for x in J for k, v in x.get("ce", {}).items()), key=lambda y: int(y[0]))},
                                  "jobs": {n: [x["id"] for x in X if "id" in x] for n, X in S.items()}, "takes": old.get("takes", [])}, indent=1)); print(f"wrote {f}"); return
     for name, kind, spec, deps in steps():

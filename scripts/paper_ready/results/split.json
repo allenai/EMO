@@ -395,6 +395,350 @@
      ]
     }
    }
+  },
+  "w3": {
+   "layers": "1,4,7,10,13",
+   "lr": "1e-3",
+   "start": [
+    {
+     "val": 2.6962147464002415,
+     "report": 2.643672955618135
+    },
+    {
+     "val": 2.6923589403578303,
+     "report": 2.640377248833397
+    },
+    {
+     "val": 2.69619723862039,
+     "report": 2.64552020459337
+    },
+    {
+     "val": 2.697100445389021,
+     "report": 2.6418997530243127
+    }
+   ],
+   "merged_decay": {
+    "val": 2.224921118843361,
+    "report": 2.1729730361875514
+   },
+   "curve": {
+    "38147": {
+     "merged": {
+      "val": 2.5041619240305173,
+      "report": 2.452013414164452
+     },
+     "sub": [
+      {
+       "val": 2.6193956873518376,
+       "report": 2.566973894157214
+      },
+      {
+       "val": 2.6196615075570167,
+       "report": 2.5664701634751994
+      },
+      {
+       "val": 2.619892905979548,
+       "report": 2.567462852940186
+      },
+      {
+       "val": 2.619837575473633,
+       "report": 2.5678363655274654
+      }
+     ]
+    },
+    "57220": {
+     "merged": {
+      "val": 2.475303376288143,
+      "report": 2.4229921555082057
+     },
+     "sub": [
+      {
+       "val": 2.5692291228626316,
+       "report": 2.5168322220400414
+      },
+      {
+       "val": 2.569849720936904,
+       "report": 2.517237714221097
+      },
+      {
+       "val": 2.569936855735032,
+       "report": 2.5175480826162366
+      },
+      {
+       "val": 2.5683299099473267,
+       "report": 2.5155045299797423
+      }
+     ]
+    },
+    "95367": {
+     "merged": {
+      "val": 2.4561990283344253,
+      "report": 2.403906283894573
+     },
+     "sub": [
+      {
+       "val": 2.5247336801100184,
+       "report": 2.4733335484026884
+      },
+      {
+       "val": 2.5231402752813428,
+       "report": 2.4707404408820395
+      },
+      {
+       "val": 2.525316294823684,
+       "report": 2.4738110386703367
+      },
+      {
+       "val": 2.524052455079653,
+       "report": 2.471519696956272
+      }
+     ]
+    },
+    "133514": {
+     "merged": {
+      "val": 2.457402832482127,
+      "report": 2.4043059258984267
+     },
+     "sub": [
+      {
+       "val": 2.501791396950027,
+       "report": 2.450227369703248
+      },
+      {
+       "val": 2.5014136913631875,
+       "report": 2.4492317852368397
+      },
+      {
+       "val": 2.500402441235186,
+       "report": 2.448827715226763
+      },
+      {
+       "val": 2.5003525985847057,
+       "report": 2.4479181437636415
+      }
+     ]
+    },
+    "190735": {
+     "merged": {
+      "val": 2.469671476251436,
+      "report": 2.4154801091660514
+     },
+     "sub": [
+      {
+       "val": 2.4783219214610903,
+       "report": 2.4262249429473997
+      },
+      {
+       "val": 2.4782902528818274,
+       "report": 2.425823165638441
+      },
+      {
+       "val": 2.479072981023985,
+       "report": 2.426918164008955
+      },
+      {
+       "val": 2.4774841598881046,
+       "report": 2.4251212844694043
+      }
+     ]
+    },
+    "223160": {
+     "merged": {
+      "val": 2.4823865031020445,
+      "report": 2.4280737165933597
+     },
+     "sub": [
+      {
+       "val": 2.469853516443183,
+       "report": 2.4177974638947424
+      },
+      {
+       "val": 2.468090130387254,
+       "report": 2.4164547681794732
+      },
+      {
+       "val": 2.469546469268526,
+       "report": 2.417321379017739
+      },
+      {
+       "val": 2.468588442370334,
+       "report": 2.41601257423078
+      }
+     ]
+    }
+   }
+  },
+  "w2": {
+   "layers": "1,3,5,7,9,11,13,15",
+   "lr": "1e-3",
+   "start": [
+    {
+     "val": 2.6172175827895336,
+     "report": 2.5653207424593614
+    },
+    {
+     "val": 2.61705729026339,
+     "report": 2.564766304072253
+    },
+    {
+     "val": 2.6175750993575226,
+     "report": 2.565992696105374
+    },
+    {
+     "val": 2.615770186415294,
+     "report": 2.561940040186103
+    }
+   ],
+   "merged_decay": {
+    "val": 2.2261237308159707,
+    "report": 2.17406951019904
+   },
+   "curve": {
+    "38147": {
+     "merged": {
+      "val": 2.4933144090431223,
+      "report": 2.4412226580952887
+     },
+     "sub": [
+      {
+       "val": 2.604870420950156,
+       "report": 2.552957049814585
+      },
+      {
+       "val": 2.6049673742588846,
+       "report": 2.5518671506092607
+      },
+      {
+       "val": 2.6071097135409165,
+       "report": 2.554641805966134
+      },
+      {
+       "val": 2.6067250250078158,
+       "report": 2.5548704918422307
+      }
+     ]
+    },
+    "57220": {
+     "merged": {
+      "val": 2.4708528628571775,
+      "report": 2.418633050799663
+     },
+     "sub": [
+      {
+       "val": 2.5567432209944654,
+       "report": 2.504334774481277
+      },
+      {
+       "val": 2.557840292675634,
+       "report": 2.5054818644175274
+      },
+      {
+       "val": 2.5577079838852197,
+       "report": 2.5054853191195723
+      },
+      {
+       "val": 2.555489359131023,
+       "report": 2.5026519542700143
+      }
+     ]
+    },
+    "95367": {
+     "merged": {
+      "val": 2.468303524287035,
+      "report": 2.415654402261654
+     },
+     "sub": [
+      {
+       "val": 2.511677911713748,
+       "report": 2.4601889291261045
+      },
+      {
+       "val": 2.5115062309338687,
+       "report": 2.45895839736551
+      },
+      {
+       "val": 2.5132498825076133,
+       "report": 2.4619283392821583
+      },
+      {
+       "val": 2.511539476640719,
+       "report": 2.459384302735348
+      }
+     ]
+    },
+    "133514": {
+     "merged": {
+      "val": 2.483298940985333,
+      "report": 2.429536730497637
+     },
+     "sub": [
+      {
+       "val": 2.4894838723832042,
+       "report": 2.43787950714399
+      },
+      {
+       "val": 2.4878904609789867,
+       "report": 2.436190516457801
+      },
+      {
+       "val": 2.489806814066748,
+       "report": 2.4380253507115572
+      },
+      {
+       "val": 2.4893222731128923,
+       "report": 2.436871330645457
+      }
+     ]
+    },
+    "190735": {
+     "merged": {
+      "val": 2.5165743568131145,
+      "report": 2.4619612470575247
+     },
+     "sub": [
+      {
+       "val": 2.4674738780544523,
+       "report": 2.415304239379459
+      },
+      {
+       "val": 2.4670509191280026,
+       "report": 2.4145496772540453
+      },
+      {
+       "val": 2.466571460714365,
+       "report": 2.4147841489094186
+      },
+      {
+       "val": 2.4657800724246495,
+       "report": 2.4132732434430713
+      }
+     ]
+    },
+    "223160": {
+     "merged": {
+      "val": 2.5426886164877733,
+      "report": 2.487443761646828
+     },
+     "sub": [
+      {
+       "val": 2.457384298452072,
+       "report": 2.405648703074834
+      },
+      {
+       "val": 2.4573658891836354,
+       "report": 2.4053757226502457
+      },
+      {
+       "val": 2.46027274149482,
+       "report": 2.4075951888332665
+      },
+      {
+       "val": 2.457672307613881,
+       "report": 2.4048043452541084
+      }
+     ]
+    }
+   }
   }
  },
  "lrs": {
@@ -797,6 +1141,230 @@
   "<b>Before the decay a lower LR looks far better; the decay removes that.</b> Merged at 50B, 2.25e-4 is 0.013 ahead of 4.5e-4 and 0.038 ahead of 9e-4 before decay, and 0.004 behind and 0.002 behind after it. Scores before decay cannot rank sub-model LRs.",
   "<b>Where to start the decay: from the lower of the two LRs, by a small margin.</b> For sub-model LRs below 4.5e-4, decaying from the sub-model LR is better (2.25e-4 at 56B: 2.307 against 2.314); for 9e-4, dropping to 4.5e-4 first is better (2.300 against 2.305). 1.8e-3 is mixed (better from 4.5e-4 at 56B, worse at 22B and 33B). All differences are below 0.01."
  ],
+ "long": [
+  {
+   "label": "all layers split, fixed partition",
+   "lr": "1e-3",
+   "curve": {
+    "38147": {
+     "val": 2.539541953837219,
+     "report": 2.487288787818617
+    },
+    "57220": {
+     "val": 2.501337834801134,
+     "report": 2.4489606911943818
+    },
+    "95367": {
+     "val": 2.464412689474776,
+     "report": 2.4124054499756444
+    },
+    "133514": {
+     "val": 2.4447012857895203,
+     "report": 2.3925391820746804
+    },
+    "190735": {
+     "val": 2.4279688675506805,
+     "report": 2.375646182850008
+    },
+    "223160": {
+     "val": 2.4222212412025863,
+     "report": 2.3702519755868456
+    }
+   },
+   "dec_sub": {
+    "val": 2.2266929719158206,
+    "report": 2.174973674627206
+   },
+   "dec_joint": {
+    "val": 2.2167503090733756,
+    "report": 2.1651059744529912
+   }
+  },
+  {
+   "label": "MoE layers 1,4,7,10,13 whole, fixed partition, never synced",
+   "lr": "1e-3",
+   "curve": {
+    "38147": {
+     "val": 2.5041619240305173,
+     "report": 2.452013414164452
+    },
+    "57220": {
+     "val": 2.475303376288143,
+     "report": 2.4229921555082057
+    },
+    "95367": {
+     "val": 2.4561990283344253,
+     "report": 2.403906283894573
+    },
+    "133514": {
+     "val": 2.457402832482127,
+     "report": 2.4043059258984267
+    },
+    "190735": {
+     "val": 2.469671476251436,
+     "report": 2.4154801091660514
+    },
+    "223160": {
+     "val": 2.4823865031020445,
+     "report": 2.4280737165933597
+    }
+   },
+   "dec_sub": {
+    "val": 2.224921118843361,
+    "report": 2.1729730361875514
+   },
+   "dec_joint": {
+    "val": 2.212357491591678,
+    "report": 2.1605399977058313
+   }
+  },
+  {
+   "label": "MoE layers 1,3,5,7,9,11,13,15 whole, fixed partition, never synced",
+   "lr": "1e-3",
+   "curve": {
+    "38147": {
+     "val": 2.4933144090431223,
+     "report": 2.4412226580952887
+    },
+    "57220": {
+     "val": 2.4708528628571775,
+     "report": 2.418633050799663
+    },
+    "95367": {
+     "val": 2.468303524287035,
+     "report": 2.415654402261654
+    },
+    "133514": {
+     "val": 2.483298940985333,
+     "report": 2.429536730497637
+    },
+    "190735": {
+     "val": 2.5165743568131145,
+     "report": 2.4619612470575247
+    },
+    "223160": {
+     "val": 2.5426886164877733,
+     "report": 2.487443761646828
+    }
+   },
+   "dec_sub": {
+    "val": 2.2261237308159707,
+    "report": 2.17406951019904
+   },
+   "dec_joint": {
+    "val": 2.2119837127988404,
+    "report": 2.160120391807876
+   }
+  },
+  {
+   "label": "all layers split, merged and re-partitioned every 10B",
+   "lr": "1e-3",
+   "curve": {
+    "38147": {
+     "val": 2.539267094185325,
+     "report": 2.486915286297377
+    },
+    "57220": {
+     "val": 2.504603746333524,
+     "report": 2.452661671119496
+    },
+    "76294": {
+     "val": 2.482376457770079,
+     "report": 2.4304218578305226
+    },
+    "95367": {
+     "val": 2.4677897089305167,
+     "report": 2.415902274759031
+    },
+    "114441": {
+     "val": 2.456153383427483,
+     "report": 2.4041316284460774
+    },
+    "133514": {
+     "val": 2.4479705466654447,
+     "report": 2.395841832893787
+    },
+    "152588": {
+     "val": 2.4385108333635936,
+     "report": 2.3869425475125
+    },
+    "171661": {
+     "val": 2.4318028895329014,
+     "report": 2.3798709045371793
+    },
+    "190735": {
+     "val": 2.4264635333088016,
+     "report": 2.37475266621324
+    },
+    "209808": {
+     "val": 2.421591935724581,
+     "report": 2.3698343276786087
+    },
+    "223160": {
+     "val": 2.4191721050947215,
+     "report": 2.367411748541002
+    }
+   },
+   "dec_sub": {
+    "val": 2.2259842610543834,
+    "report": 2.174293773663675
+   },
+   "dec_joint": {
+    "val": 2.215724768384583,
+    "report": 2.1641512096857087
+   }
+  },
+  {
+   "label": "MoE layers 1,3,5,7,9,11,13,15 whole, merged and re-partitioned every 10B",
+   "lr": "1e-3",
+   "curve": {
+    "38147": {
+     "val": 2.493027947161781,
+     "report": 2.4408806493795394
+    },
+    "57220": {
+     "val": 2.4481034913281574,
+     "report": 2.396201520623084
+    },
+    "76294": {
+     "val": 2.422565407506395,
+     "report": 2.370655846137628
+    },
+    "95367": {
+     "val": 2.403668852330386,
+     "report": 2.3516284332777078
+    },
+    "114441": {
+     "val": 2.3886273188082483,
+     "report": 2.336671798798159
+    },
+    "133514": {
+     "val": 2.379630646013015,
+     "report": 2.3272794370354006
+    },
+    "152588": {
+     "val": 2.3689449348422804,
+     "report": 2.316954115045994
+    },
+    "171661": {
+     "val": 2.360985400106192,
+     "report": 2.308974995962534
+    },
+    "190735": null,
+    "209808": null,
+    "223160": null
+   },
+   "dec_sub": null,
+   "dec_joint": null
+  }
+ ],
+ "long_takes": [
+  "<b>Raising the sub-model LR to 1e-3 does not close the gap.</b> With all layers split and a fixed partition the merged model ends at 2.2168 (decay from 4.5e-4), against 2.2278 at sub-model LR 4.5e-4 and 2.1548 for joint EMO: 0.011 of a 0.073 gap.",
+  "<b>Decay the merged model from 4.5e-4, not from 1e-3.</b> In every finished run the decay from 4.5e-4 ends 0.010 to 0.014 lower.",
+  "<b>Re-partitioning alone does nothing.</b> Merging and redrawing the partition every 10B with all layers split ends at 2.2157, against 2.2168 for the fixed partition, and the two curves agree within 0.003 throughout.",
+  "<b>Whole layers without syncing drift apart, and the decay hides it.</b> Before decay the merged model gets worse the longer the copies train alone: with 8 whole layers it rises from 2.468 at 50B to 2.543 at 117B, with 5 from 2.456 to 2.482, while the all-layers split keeps falling. After the merged decay all three end within 0.005 of each other (2.2120, 2.2124, 2.2168).",
+  "<b>Whole layers with a merge every 10B is the first variant that changes the curve (in progress).</b> Same 8 whole layers, same LR: 2.380 at 70B against 2.483 without the merges and 2.445 for the all-layers split. Its 130B score is not in yet, and the unsynced runs show that differences before decay need not survive it."
+ ],
  "joint": {
   "19073": {
    "val": 2.518211753974619,
@@ -1090,7 +1658,649 @@
   ],
   "mix20_joint_dec_95367": [
    "01MA8747YMPRK82JYWSV25Y8YH"
-  ]
+  ],
+  "mix20_k4_lr9e-4_full_sub0": [
+   "01MA8DM5DQEXKCAJR5QVAPAZEE"
+  ],
+  "mix20_k4_lr9e-4_full_sub1": [
+   "01MA8DM9M4PTVVXJG2NVHE9YNE"
+  ],
+  "mix20_k4_lr9e-4_full_sub2": [
+   "01MA8DMCMQ7HSNZED3TV1JJMDD"
+  ],
+  "mix20_k4_lr9e-4_full_sub3": [
+   "01MA8DMJ9TQHWP3KV8BDHPPE48"
+  ],
+  "mix20_k4_lr9e-4_full_merge": [],
+  "mix20_k4_lr9e-4_full_decsub": [],
+  "mix20_k4_lr9e-4_full_decjoint": [],
+  "mix20_k4_lr1e-3_curve_sub0": [
+   "01MA8DZQQHRRF4BQPJVYSRWQT8",
+   "01MA8GM88RFT0WAGB0N2TCXZ3G",
+   "01MA8YDHC30145FS1WYYS62YSV"
+  ],
+  "mix20_k4_lr1e-3_curve_sub1": [
+   "01MA8DZT3W7882E4257R08DSXH",
+   "01MA8SAWXN9RQ1K2HQA8RNXHMN",
+   "01MA8TTQS0SYSEWBD2SJ60N08N",
+   "01MA8V77A7M57FJACD1NNCPZ3Q",
+   "01MA8VD51CBZXG5G40JTZPD6T8",
+   "01MA8VK3XWB7ADVR5DPZHYM8BV",
+   "01MA8VS247HW7PMA1HYHB2FPN3",
+   "01MA8VZ0DVZ8GDYEAFS3SR1DMK",
+   "01MA8W4YZRB2WBEQCQV8B09X5D",
+   "01MA8WAVNBHWEE3004X6ENT304",
+   "01MA8WGRFCRKWKAWEY4J5TKK5R"
+  ],
+  "mix20_k4_lr1e-3_curve_sub2": [
+   "01MA8DZY055JVM5T6YRE30YTWV",
+   "01MA8SAZZMB78ZTPN3AQ6QA8QA"
+  ],
+  "mix20_k4_lr1e-3_curve_sub3": [
+   "01MA8E00BVBBNFHNHTCQ8TCQAF",
+   "01MA8SB32M3WECH7KAJ03EBARZ"
+  ],
+  "mix20_k4_lr1e-3_curve_merge38147": [],
+  "mix20_k4_lr1e-3_curve_merged38147": [
+   "01MA8GEDQHNSPGTJZDDQD3HR2T"
+  ],
+  "mix20_k4_lr1e-3_curve_merge57220": [],
+  "mix20_k4_lr1e-3_curve_merged57220": [
+   "01MA91NS69XEB9R8DKHFB517GH"
+  ],
+  "mix20_k4_lr1e-3_curve_merge95367": [],
+  "mix20_k4_lr1e-3_curve_merged95367": [
+   "01MA94X791S0DNMDXT0R19VKY6"
+  ],
+  "mix20_k4_lr1e-3_curve_merge133514": [],
+  "mix20_k4_lr1e-3_curve_merged133514": [
+   "01MA96A2KMRDE9CP1ZYW46PWJX"
+  ],
+  "mix20_k4_lr1e-3_curve_merge190735": [],
+  "mix20_k4_lr1e-3_curve_merged190735": [
+   "01MA9A6Q9M20MNCSFMWNM2E21F"
+  ],
+  "mix20_k4_lr1e-3_curve_merge223160": [],
+  "mix20_k4_lr1e-3_curve_merged223160": [
+   "01MA9BDVDQV5BP4QDK4Q48V1AS"
+  ],
+  "mix20_k4_lr1e-3_full_decsub": [
+   "01MA9BE206TMYW10JBYJA17Y5B"
+  ],
+  "mix20_k4_lr1e-3_full_decjoint": [
+   "01MA9BE8Y3YF82X1Z5E3QAS0PD"
+  ],
+  "mix20_k4rp10_lr4.5e-4_cut0": [],
+  "mix20_k4rp10_lr4.5e-4_r0_sub0": [
+   "01MA8E7NAKGSD6HPVZZ267GA7S"
+  ],
+  "mix20_k4rp10_lr4.5e-4_r0_sub1": [
+   "01MA8E7R7NK1HZX7B1F6BKNVVK"
+  ],
+  "mix20_k4rp10_lr4.5e-4_r0_sub2": [
+   "01MA8E7TKHD5X2AVRFXZC3YD75"
+  ],
+  "mix20_k4rp10_lr4.5e-4_r0_sub3": [
+   "01MA8E7XZGF283D6VHNY39YPEV"
+  ],
+  "mix20_k4rp10_lr4.5e-4_merge38147": [],
+  "mix20_k4rp10_lr4.5e-4_merged38147": [],
+  "mix20_k4rp10_lr4.5e-4_cut1": [],
+  "mix20_k4rp10_lr4.5e-4_r1_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r1_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r1_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r1_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge57220": [],
+  "mix20_k4rp10_lr4.5e-4_merged57220": [],
+  "mix20_k4rp10_lr4.5e-4_cut2": [],
+  "mix20_k4rp10_lr4.5e-4_r2_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r2_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r2_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r2_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge76294": [],
+  "mix20_k4rp10_lr4.5e-4_merged76294": [],
+  "mix20_k4rp10_lr4.5e-4_cut3": [],
+  "mix20_k4rp10_lr4.5e-4_r3_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r3_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r3_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r3_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge95367": [],
+  "mix20_k4rp10_lr4.5e-4_merged95367": [],
+  "mix20_k4rp10_lr4.5e-4_cut4": [],
+  "mix20_k4rp10_lr4.5e-4_r4_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r4_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r4_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r4_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge114441": [],
+  "mix20_k4rp10_lr4.5e-4_merged114441": [],
+  "mix20_k4rp10_lr4.5e-4_cut5": [],
+  "mix20_k4rp10_lr4.5e-4_r5_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r5_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r5_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r5_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge133514": [],
+  "mix20_k4rp10_lr4.5e-4_merged133514": [],
+  "mix20_k4rp10_lr4.5e-4_cut6": [],
+  "mix20_k4rp10_lr4.5e-4_r6_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r6_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r6_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r6_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge152588": [],
+  "mix20_k4rp10_lr4.5e-4_merged152588": [],
+  "mix20_k4rp10_lr4.5e-4_cut7": [],
+  "mix20_k4rp10_lr4.5e-4_r7_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r7_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r7_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r7_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge171661": [],
+  "mix20_k4rp10_lr4.5e-4_merged171661": [],
+  "mix20_k4rp10_lr4.5e-4_cut8": [],
+  "mix20_k4rp10_lr4.5e-4_r8_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r8_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r8_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r8_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge190735": [],
+  "mix20_k4rp10_lr4.5e-4_merged190735": [],
+  "mix20_k4rp10_lr4.5e-4_cut9": [],
+  "mix20_k4rp10_lr4.5e-4_r9_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r9_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r9_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r9_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge209808": [],
+  "mix20_k4rp10_lr4.5e-4_merged209808": [],
+  "mix20_k4rp10_lr4.5e-4_cut10": [],
+  "mix20_k4rp10_lr4.5e-4_r10_sub0": [],
+  "mix20_k4rp10_lr4.5e-4_r10_sub1": [],
+  "mix20_k4rp10_lr4.5e-4_r10_sub2": [],
+  "mix20_k4rp10_lr4.5e-4_r10_sub3": [],
+  "mix20_k4rp10_lr4.5e-4_merge223160": [],
+  "mix20_k4rp10_lr4.5e-4_merged_decay": [],
+  "cut_w3": [],
+  "mix20_k4w3_lr1e-3_sub0": [
+   "01MA8EY9N6KPF78JS7A3VGH6WH",
+   "01MA8SBF6X2SHR5Z57PZ721WBX",
+   "01MA8SHD8DJNNSAX1R8TR6FN4V",
+   "01MA8SQFN9EGPPAFSCBC7H1W6Q",
+   "01MA8T3AE3WTTFF6GQSZP2KCSW"
+  ],
+  "mix20_k4w3_lr1e-3_sub1": [
+   "01MA8EYC08SP4T33FCYC05VD9Y",
+   "01MA8GEK9YAD8S0YDCAKQ0HERS"
+  ],
+  "mix20_k4w3_lr1e-3_sub2": [
+   "01MA8EYG4VCK5349F9M8AAGVJR",
+   "01MA8SBK3335X2EVAT665D44ZJ",
+   "01MA8SHJYKYD5S373Q0HBR22SV"
+  ],
+  "mix20_k4w3_lr1e-3_sub3": [
+   "01MA8EYJH7T83M0AB40BEEKZF4",
+   "01MA8SHP1RM7PV6A9950VY4V5M",
+   "01MA8SXF51ER2VYX8BVMZDX273",
+   "01MA8T3FP0CJR2DCATVVWBPJ1F",
+   "01MA8T9EYJ6AHQ2N7DVFRS09KC",
+   "01MA8TFCCPD6W3V2F9AZHP7WMS",
+   "01MA8V7H6Q1RTHFAE68ERA96QW",
+   "01MA8VDDKWZWX72JTE3502G2PJ"
+  ],
+  "mix20_k4w3_lr1e-3_merge38147": [],
+  "mix20_k4w3_lr1e-3_merged38147": [
+   "01MA8V1K20AJSJCW47201ZV7NQ",
+   "01MA8VDGJNSCDFYCCJXCN6HZPD",
+   "01MA8VKE941ESPD5THCJ52D19M",
+   "01MA8VSD1E5XECY3BM2XNYJR3R",
+   "01MA8VZAXKWFBB9DVKT2GTJMNW",
+   "01MA8W5883J0D4NYG5SKFQN7DX",
+   "01MA8WB4WCDKKVQ8GQEQ70AWWZ",
+   "01MA8X1AWFKHREHS9CNWRNF0TY",
+   "01MA8X7K5RZ57FZGGQWJ4ASKFQ",
+   "01MA8XM4J9QBD9CEB7K4RZWFKV",
+   "01MA8Y1MDC3A6P3ZQKCCAH3R9S",
+   "01MA8Y7BEMCV5BCTJNVVEJY43X"
+  ],
+  "mix20_k4w3_lr1e-3_merge57220": [],
+  "mix20_k4w3_lr1e-3_merged57220": [
+   "01MA8XTWM7JGNKPED2W4TBTFH7",
+   "01MA8Y1VGRDHNRX4JWHPTNGXRV",
+   "01MA8Y7KCFPYJ7ENZFGDHRKCKS"
+  ],
+  "mix20_k4w3_lr1e-3_merge95367": [],
+  "mix20_k4w3_lr1e-3_merged95367": [
+   "01MA90327Z4JXKDFHR97RK0K6B"
+  ],
+  "mix20_k4w3_lr1e-3_merge133514": [],
+  "mix20_k4w3_lr1e-3_merged133514": [
+   "01MA92E2TKJ8SM029HFN34H9TG"
+  ],
+  "mix20_k4w3_lr1e-3_merge190735": [],
+  "mix20_k4w3_lr1e-3_merged190735": [
+   "01MA97N517H8TT58XXVCZB6B1M"
+  ],
+  "mix20_k4w3_lr1e-3_merge223160": [],
+  "mix20_k4w3_lr1e-3_merged_decay": [
+   "01MA99VKDQ7PKRZPJWDEZ1CHPN"
+  ],
+  "mix20_k4rp10_lr1e-3_cut0": [],
+  "mix20_k4rp10_lr1e-3_r0_sub0": [
+   "01MA8FBX0K5ATZ66G1E1CMWCXT",
+   "01MA8SB7BJGZVD1FR65A01FSYS"
+  ],
+  "mix20_k4rp10_lr1e-3_r0_sub1": [
+   "01MA8FBZDRSAE9FC59BPEZ973W"
+  ],
+  "mix20_k4rp10_lr1e-3_r0_sub2": [
+   "01MA8FC1QMZTV8NKRDWZY90JQ0"
+  ],
+  "mix20_k4rp10_lr1e-3_r0_sub3": [
+   "01MA8FC44ZE92JQFS9PDQ05S4B",
+   "01MA8SBC2SCRKBYPEYA7RAJ7WD",
+   "01MA8SHA7M5QNKWD72RP632X0X",
+   "01MA8SQC2DWKA7HRKJBCBEBH6R",
+   "01MA8SX8BR1CTJTYFCE48SXQCK",
+   "01MA8T36J422BB578BTZJCY26F",
+   "01MA8T9721FQ7HW2CG6N5AK59N",
+   "01MA8TF6JPG4KVFWJPHCE2BS4B"
+  ],
+  "mix20_k4rp10_lr1e-3_merge38147": [],
+  "mix20_k4rp10_lr1e-3_merged38147": [
+   "01MA8WP5W241FNVF2HC9BZAF5Z",
+   "01MA8X71T46NGZ4FJQPQNZRG0B",
+   "01MA8XK2QRTHDZ0X54BFJS6TXX"
+  ],
+  "mix20_k4rp10_lr1e-3_cut1": [],
+  "mix20_k4rp10_lr1e-3_r1_sub0": [
+   "01MA8X0WYR9Y4X2WXYQJZSW81F",
+   "01MA8X74S36HH62YRDMD2TPEH3",
+   "01MA8XK9WY0JVAZD6HYP8WVWBF",
+   "01MA8Y0R7MGN96SFTZGB3CE4XG"
+  ],
+  "mix20_k4rp10_lr1e-3_r1_sub1": [
+   "01MA8X0ZC126QYFTKFP9PPTQN5"
+  ],
+  "mix20_k4rp10_lr1e-3_r1_sub2": [
+   "01MA8X11VDVWVRWA04PGBD729K",
+   "01MA8X78GTWJ4SYTT7KSSGZCY9",
+   "01MA8XKHVX3AAENZEPWS3A8TA6",
+   "01MA8Y10PFTPBR5BSDQ79HFERF",
+   "01MA8Y6SXK3P7TDE2JPV1MXC35"
+  ],
+  "mix20_k4rp10_lr1e-3_r1_sub3": [
+   "01MA8X145XSKR9SJH9ZNA2DHV7",
+   "01MA8X7BDRGG384C7ETC87VE9M",
+   "01MA8XKSSWBQVMX6R5J4Y3FPEB",
+   "01MA8Y19RG47Y791F4AB8HEQ0G",
+   "01MA8Y70YYZ5J3W4NS8K8VXW85"
+  ],
+  "mix20_k4rp10_lr1e-3_merge57220": [],
+  "mix20_k4rp10_lr1e-3_merged57220": [
+   "01MA90SP86PV1JZ1R3GXAAQ52N"
+  ],
+  "mix20_k4rp10_lr1e-3_cut2": [],
+  "mix20_k4rp10_lr1e-3_r2_sub0": [
+   "01MA914EK37Y5TDFEC1QH4BVYT"
+  ],
+  "mix20_k4rp10_lr1e-3_r2_sub1": [
+   "01MA914NF7EMYXSME52KV07V3Q"
+  ],
+  "mix20_k4rp10_lr1e-3_r2_sub2": [
+   "01MA914W6XSGN4AAQ7EHTGFDT1"
+  ],
+  "mix20_k4rp10_lr1e-3_r2_sub3": [
+   "01MA915867VGYN891TFDG03EGA"
+  ],
+  "mix20_k4rp10_lr1e-3_merge76294": [],
+  "mix20_k4rp10_lr1e-3_merged76294": [
+   "01MA93ZH9REJV0YZ4SXHBNXNF2"
+  ],
+  "mix20_k4rp10_lr1e-3_cut3": [],
+  "mix20_k4rp10_lr1e-3_r3_sub0": [
+   "01MA94HCSYE7RRGM3QGW6004WT"
+  ],
+  "mix20_k4rp10_lr1e-3_r3_sub1": [
+   "01MA94HKXDSS9ZCHPM126G3RQ4"
+  ],
+  "mix20_k4rp10_lr1e-3_r3_sub2": [
+   "01MA94HT9FAYBTH2G1NQ1CV72G"
+  ],
+  "mix20_k4rp10_lr1e-3_r3_sub3": [
+   "01MA94J0M72CGYCGW59WBGGZRQ"
+  ],
+  "mix20_k4rp10_lr1e-3_merge95367": [],
+  "mix20_k4rp10_lr1e-3_merged95367": [
+   "01MA999SFV2TGQCPYY6Z20KER7"
+  ],
+  "mix20_k4rp10_lr1e-3_cut4": [],
+  "mix20_k4rp10_lr1e-3_r4_sub0": [
+   "01MA99M2RE0TZNPDKDMWSGQ62Y"
+  ],
+  "mix20_k4rp10_lr1e-3_r4_sub1": [
+   "01MA99M9DKSHE71WWYD8SCN3F8"
+  ],
+  "mix20_k4rp10_lr1e-3_r4_sub2": [
+   "01MA99MG58JVQKNZ8YNNYD440T"
+  ],
+  "mix20_k4rp10_lr1e-3_r4_sub3": [
+   "01MA99MPS5H9DMBA7VESVYKZHV"
+  ],
+  "mix20_k4rp10_lr1e-3_merge114441": [],
+  "mix20_k4rp10_lr1e-3_merged114441": [
+   "01MA9C9R1Z2WRD5XXZNX308JWX"
+  ],
+  "mix20_k4rp10_lr1e-3_cut5": [],
+  "mix20_k4rp10_lr1e-3_r5_sub0": [
+   "01MA9CMHHFJ9RY3BBHJS015QNH"
+  ],
+  "mix20_k4rp10_lr1e-3_r5_sub1": [
+   "01MA9CMR4DD12SNR6KQC1TW7PK"
+  ],
+  "mix20_k4rp10_lr1e-3_r5_sub2": [
+   "01MA9CMYJ270ZJ03ZCCHWNYJX9"
+  ],
+  "mix20_k4rp10_lr1e-3_r5_sub3": [
+   "01MA9CN5DFQQZCGTF0D49RHRQ8"
+  ],
+  "mix20_k4rp10_lr1e-3_merge133514": [],
+  "mix20_k4rp10_lr1e-3_merged133514": [
+   "01MA9FNJ7XEVXTX81Y5Q8BKRKP"
+  ],
+  "mix20_k4rp10_lr1e-3_cut6": [],
+  "mix20_k4rp10_lr1e-3_r6_sub0": [
+   "01MA9FZSPZ8R63E19SC34STDYN"
+  ],
+  "mix20_k4rp10_lr1e-3_r6_sub1": [
+   "01MA9G04NB8JBW9KM275VTBPA5"
+  ],
+  "mix20_k4rp10_lr1e-3_r6_sub2": [
+   "01MA9G0S5VS7E4J3QJAPH1NW1K"
+  ],
+  "mix20_k4rp10_lr1e-3_r6_sub3": [
+   "01MA9G10949ABY3DSJB4JN210V"
+  ],
+  "mix20_k4rp10_lr1e-3_merge152588": [],
+  "mix20_k4rp10_lr1e-3_merged152588": [
+   "01MA9M2XV4DPE24ZG885HG0P5M"
+  ],
+  "mix20_k4rp10_lr1e-3_cut7": [],
+  "mix20_k4rp10_lr1e-3_r7_sub0": [
+   "01MA9MD31QTARP3Y48718ZV2E8"
+  ],
+  "mix20_k4rp10_lr1e-3_r7_sub1": [
+   "01MA9MD9T2QM916ZP82YN1F51E"
+  ],
+  "mix20_k4rp10_lr1e-3_r7_sub2": [
+   "01MA9MDGQWJA011B6YASRDT3R1"
+  ],
+  "mix20_k4rp10_lr1e-3_r7_sub3": [
+   "01MA9MDQ9HXKGAN91BQKY5P5MK"
+  ],
+  "mix20_k4rp10_lr1e-3_merge171661": [],
+  "mix20_k4rp10_lr1e-3_merged171661": [
+   "01MA9PWKSYQGRKDQFRDPG0KXQB"
+  ],
+  "mix20_k4rp10_lr1e-3_cut8": [],
+  "mix20_k4rp10_lr1e-3_r8_sub0": [
+   "01MA9Q6KQJD7K4ZX3X6EM97W56"
+  ],
+  "mix20_k4rp10_lr1e-3_r8_sub1": [
+   "01MA9Q6YM2QTX26KD4FYKC2J76"
+  ],
+  "mix20_k4rp10_lr1e-3_r8_sub2": [
+   "01MA9Q7A8WH23SHPZCY6EWSC7C",
+   "01MA9QDC0T5F33JQTZNY78W1GN"
+  ],
+  "mix20_k4rp10_lr1e-3_r8_sub3": [
+   "01MA9Q7GTKPGM8A26DES0VM2ZY"
+  ],
+  "mix20_k4rp10_lr1e-3_merge190735": [],
+  "mix20_k4rp10_lr1e-3_merged190735": [
+   "01MA9SPMGTM1Z0XZPN6QZXVHFS"
+  ],
+  "mix20_k4rp10_lr1e-3_cut9": [],
+  "mix20_k4rp10_lr1e-3_r9_sub0": [
+   "01MA9T1T6MNX9FGRPB6D1JDWTN"
+  ],
+  "mix20_k4rp10_lr1e-3_r9_sub1": [
+   "01MA9T20KVB62VMAEKJGG928V9"
+  ],
+  "mix20_k4rp10_lr1e-3_r9_sub2": [
+   "01MA9T271HFHVAEVBB0T07YRW3"
+  ],
+  "mix20_k4rp10_lr1e-3_r9_sub3": [
+   "01MA9T2DFAYJD3KSWC4ZT20V05"
+  ],
+  "mix20_k4rp10_lr1e-3_merge209808": [],
+  "mix20_k4rp10_lr1e-3_merged209808": [
+   "01MA9WGDCHRXMCXZAKZ0P9DQHG"
+  ],
+  "mix20_k4rp10_lr1e-3_cut10": [],
+  "mix20_k4rp10_lr1e-3_r10_sub0": [
+   "01MA9WVJVNP81AT341FHCHP0B3"
+  ],
+  "mix20_k4rp10_lr1e-3_r10_sub1": [
+   "01MA9WVS9TQZZ6WD8VD0XZFP24"
+  ],
+  "mix20_k4rp10_lr1e-3_r10_sub2": [
+   "01MA9WVZJPXNRK1YK5A46YVAWV"
+  ],
+  "mix20_k4rp10_lr1e-3_r10_sub3": [
+   "01MA9WW5XDVHDJHG19NM3YPRNE"
+  ],
+  "mix20_k4rp10_lr1e-3_merge223160": [],
+  "mix20_k4rp10_lr1e-3_merged_decay": [
+   "01MA9Z4QH0DE2YW7MDQX7N3X76"
+  ],
+  "mix20_k4rp10_lr1e-3_merged_decjoint": [
+   "01MAA1D1BTD7CP5FB1Z69ZVDEB"
+  ],
+  "mix20_k4w3_lr1e-3_merged_decjoint": [
+   "01MAA1DDE32RRYX22MA6Z636V6"
+  ],
+  "cut_w2": [],
+  "mix20_k4w2_lr1e-3_sub0": [
+   "01MAA1Z5C9MVQ4AW9BSYGJFM7H"
+  ],
+  "mix20_k4w2_lr1e-3_sub1": [
+   "01MAA1ZTRP2MPNZN0XK5BF8RRE"
+  ],
+  "mix20_k4w2_lr1e-3_sub2": [
+   "01MAA205Y3GH42F8TTCH2W6N79"
+  ],
+  "mix20_k4w2_lr1e-3_sub3": [
+   "01MAA20CAFJ23P25W34YNX41MD",
+   "01MAAAJVEWQP31FK0H5J068KN5"
+  ],
+  "mix20_k4w2_lr1e-3_merge38147": [],
+  "mix20_k4w2_lr1e-3_merged38147": [
+   "01MAA4XTW80MJ71ZTS0MDBJQY3"
+  ],
+  "mix20_k4w2_lr1e-3_merge57220": [],
+  "mix20_k4w2_lr1e-3_merged57220": [
+   "01MAA6DMZ0WM4S0974Z19NH8Q2"
+  ],
+  "mix20_k4w2_lr1e-3_merge95367": [],
+  "mix20_k4w2_lr1e-3_merged95367": [
+   "01MAA95354QYJX0KXN6GEZV6AX"
+  ],
+  "mix20_k4w2_lr1e-3_merge133514": [],
+  "mix20_k4w2_lr1e-3_merged133514": [
+   "01MAADEHWVA5XGFA8H19806D07"
+  ],
+  "mix20_k4w2_lr1e-3_merge190735": [],
+  "mix20_k4w2_lr1e-3_merged190735": [
+   "01MAAHJXV66EBS2TX405H1WHGG"
+  ],
+  "mix20_k4w2_lr1e-3_merge223160": [],
+  "mix20_k4w2_lr1e-3_merged_decay": [
+   "01MAAKWTKA8CYWDS730JRAVTRF"
+  ],
+  "mix20_k4w2_lr1e-3_merged_decjoint": [
+   "01MAAKX1BNFMF2ATWNHHA70Y8Z"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut0": [],
+  "mix20_k4w2rp10_lr1e-3_r0_sub0": [
+   "01MAAX9J9QXJAW2X4MPCKX1CXY"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r0_sub1": [
+   "01MAAX9RPCHBRYVQVE80WCBBSH"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r0_sub2": [
+   "01MAAX9YWJHCM40QRD9SNZM92M"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r0_sub3": [
+   "01MAAXA519XFAX8R3G96Y1H096"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge38147": [],
+  "mix20_k4w2rp10_lr1e-3_merged38147": [
+   "01MAB05SK3FDT25XDCSN5X08JM"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut1": [],
+  "mix20_k4w2rp10_lr1e-3_r1_sub0": [
+   "01MAB0JQ7YYAXD602E1TDZ3MBW"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r1_sub1": [
+   "01MAB0JXBPXM8CVQ47D9AHGYC1"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r1_sub2": [
+   "01MAB0K3KSN4Z4E1MF5W3X5Q9E"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r1_sub3": [
+   "01MAB0K9Q0QR0S5Y53PHF1SXWN"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge57220": [],
+  "mix20_k4w2rp10_lr1e-3_merged57220": [
+   "01MAB5W8P7NXPJ9NMR1MKGR7K4"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut2": [],
+  "mix20_k4w2rp10_lr1e-3_r2_sub0": [
+   "01MAB68KM7A3R3G3DKDF0QT1MR"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r2_sub1": [
+   "01MAB68Y60JWS6B6M9QP76VXKB"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r2_sub2": [
+   "01MAB694E6NETJNPZ4Y62YZQWE"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r2_sub3": [
+   "01MAB69ASFBP2QV91QFQ9SVPK8"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge76294": [],
+  "mix20_k4w2rp10_lr1e-3_merged76294": [
+   "01MABBJHZYJ5S7B6SHECS9HWZ6"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut3": [],
+  "mix20_k4w2rp10_lr1e-3_r3_sub0": [
+   "01MABBZNW5BE378BF7ED9GHRDN"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r3_sub1": [
+   "01MABBZW45WDQN7E19V67GHT7M"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r3_sub2": [
+   "01MABC0CH227RD4TNRDKETJ6Z2"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r3_sub3": [
+   "01MABC0KXF0SQPA2MGGFYSK6G5"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge95367": [],
+  "mix20_k4w2rp10_lr1e-3_merged95367": [
+   "01MABEWQQ7QVE5RWAQXB957HCN"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut4": [],
+  "mix20_k4w2rp10_lr1e-3_r4_sub0": [
+   "01MABFACGZCB26GQTGGFDRX8H2"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r4_sub1": [
+   "01MABFAJV3Q6QJ2ZTKSMZ7ZVH9"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r4_sub2": [
+   "01MABFASBGSH87RK7CH976H7BQ"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r4_sub3": [
+   "01MABFAZQJRS95SK2HD35BFJ3Z"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge114441": [],
+  "mix20_k4w2rp10_lr1e-3_merged114441": [
+   "01MABJ6AKC7Q5G3VH6EG0A3MKZ"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut5": [],
+  "mix20_k4w2rp10_lr1e-3_r5_sub0": [
+   "01MABJKGSZDS7W78TPFXNBFJ7S"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r5_sub1": [
+   "01MABJKQ5YAD0EMP85QD7X4HD4"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r5_sub2": [
+   "01MABJKYXZ5B979S61QD6FZ7PT"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r5_sub3": [
+   "01MABJM53YZQZBTVYK2GWFXRXD"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge133514": [],
+  "mix20_k4w2rp10_lr1e-3_merged133514": [
+   "01MABPX6TRZQQS377VGN78JTXY"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut6": [],
+  "mix20_k4w2rp10_lr1e-3_r6_sub0": [
+   "01MABQAM09Z33Y538G68A90C0M"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r6_sub1": [
+   "01MABQATQMWST0D0WK5Z6HPKRR"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r6_sub2": [
+   "01MABQB13D2SAX0TDPGDKWWXX5"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r6_sub3": [
+   "01MABQB7SX79796BWKG5B5QX6C"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge152588": [],
+  "mix20_k4w2rp10_lr1e-3_merged152588": [
+   "01MABT7E4KNXKE6HN1QH3MK767"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut7": [],
+  "mix20_k4w2rp10_lr1e-3_r7_sub0": [
+   "01MABTP65VRFSMSVW02XR518E2"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r7_sub1": [
+   "01MABTPD6KD9TY51BP7FPR2JE9"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r7_sub2": [
+   "01MABTPXYWAVK8EN29K3TBZGJV"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r7_sub3": [
+   "01MABTQH8GQQXDGF6VYY8QN5ER"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge171661": [],
+  "mix20_k4w2rp10_lr1e-3_merged171661": [
+   "01MABXKDCSV217SDXH6BMBYT6E"
+  ],
+  "mix20_k4w2rp10_lr1e-3_cut8": [],
+  "mix20_k4w2rp10_lr1e-3_r8_sub0": [
+   "01MABY01C9JT4RY2ZHJ0RC2TXX"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r8_sub1": [
+   "01MABY0CKWH5RP9B3J6QG7DJPY"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r8_sub2": [
+   "01MABY0N1V92FQF4YHS151Z665"
+  ],
+  "mix20_k4w2rp10_lr1e-3_r8_sub3": [
+   "01MABY19YQH83JP7ZGQR29XK8N"
+  ],
+  "mix20_k4w2rp10_lr1e-3_merge190735": [],
+  "mix20_k4w2rp10_lr1e-3_merged190735": [],
+  "mix20_k4w2rp10_lr1e-3_cut9": [],
+  "mix20_k4w2rp10_lr1e-3_r9_sub0": [],
+  "mix20_k4w2rp10_lr1e-3_r9_sub1": [],
+  "mix20_k4w2rp10_lr1e-3_r9_sub2": [],
+  "mix20_k4w2rp10_lr1e-3_r9_sub3": [],
+  "mix20_k4w2rp10_lr1e-3_merge209808": [],
+  "mix20_k4w2rp10_lr1e-3_merged209808": [],
+  "mix20_k4w2rp10_lr1e-3_cut10": [],
+  "mix20_k4w2rp10_lr1e-3_r10_sub0": [],
+  "mix20_k4w2rp10_lr1e-3_r10_sub1": [],
+  "mix20_k4w2rp10_lr1e-3_r10_sub2": [],
+  "mix20_k4w2rp10_lr1e-3_r10_sub3": [],
+  "mix20_k4w2rp10_lr1e-3_merge223160": [],
+  "mix20_k4w2rp10_lr1e-3_merged_decay": [],
+  "mix20_k4w2rp10_lr1e-3_merged_decjoint": []
  },
  "takes": [
   "<b>Decay: merged decay works, split decay does not.</b> Merged at 117B and then decayed, the split model goes from 2.388 to 2.228, a gain of 0.160, the same as the standard baseline's 0.162. Decayed separately and merged afterwards it reaches only 2.351, which is worse than any one decayed sub-model alone (2.341): before the decay merging gains 0.062 over a single sub-model, after separate decays it loses 0.010.",

@@ -211,6 +211,34 @@ def split_card(card, table, line_chart, B):
             rows.append(row)
         rows.append(["joint EMO, " + G["joint_lr"]] + [x for m in G["mid"] for x in (g4(v(G["joint"][str(m)]["pre"])), g4(jd[m]), "", "")])
         body += table(["sub-model LR"] + [f"{B_[m]}: {c}" for m in G["mid"] for c in ("merged, before decay", "decay from sub-model LR", f"decay from {G['joint_lr']}", "best minus joint")], rows)
+    Lg = P.get("long")
+    if Lg:
+        v = lambda d: d["val"] if d else None; g4 = lambda x: "&ndash;" if x is None else f"{x:.4f}"; lr = Lg[0]["lr"]; V0 = next(iter(P["variants"].values())); JL = (P.get("lrs") or {}).get("joint_lr", "4.5e-4")
+        xs = sorted({int(m) for r in Lg for m in r["curve"]} | {P["split_step"], P["end"]}); jv = v(joint.get(P["end"])); cols = ["#257de0", "#00b894", "#ee7fac", "#7b61c9", "#0e3d7e"]
+        best = lambda r: min([x for x in (v(r["dec_sub"]), v(r["dec_joint"])) if x is not None], default=None)
+        body += (f"<h4>Sub-model LR {lr} to 130B: re-partitioning, whole layers, syncing</h4><p><b>Question:</b> at the sub-model LR the ablation above extrapolates to for 130B, does the split close the gap to joint EMO, and does it "
+                 "help to redraw the partition, to keep some MoE layers whole in every sub-model, or to sync the sub-models during training?</p>"
+                 f"<p>Same joint EMO checkpoint at 10B, {P['k']} sub-models, sub-model LR {lr}, constant until 117B. The four are merged at 117B and the merged model decays to 130B, once from {lr} and once from {JL}. "
+                 "<b>Fixed partition</b>: one random partition for the whole run. <b>Merged and re-partitioned every 10B</b>: every 10B tokens the four are merged (experts put back, everything else averaged) and cut again along a "
+                 "new random partition. <b>Whole layers</b>: those MoE layers keep all 512 experts in every sub-model and are averaged at a merge like the other shared weights, so without intermediate merges the four copies "
+                 "never see each other until 117B. Tuning set.</p>")
+        for p in P.get("long_takes", []): body += f"<p>{p}</p>"
+        fx = {int(m): v(c["merged"]) for m, c in V0.get("curve", {}).items()}
+        S = [{"name": f"EMO mix20, joint ({JL})", "y": [v(joint.get(m)) for m in xs], "color": "#f47230", "gap": True},
+             {"name": f"all layers split, fixed partition, sub-model LR {JL}", "y": [{**fx, P["split_step"]: v(joint.get(P["split_step"])), P["end"]: v(V0["merged_decay"])}.get(m) for m in xs], "color": "#f2a600", "gap": True}]
+        S += [{"name": r["label"], "y": [{**{int(m): v(c) for m, c in r["curve"].items()}, P["split_step"]: v(joint.get(P["split_step"])), P["end"]: best(r)}.get(m) for m in xs], "color": c, "gap": True} for r, c in zip(Lg, cols)]
+        body += line_chart([tok(m) for m in xs], S, title=f"Merged model through training, sub-model LR {lr} (tuning set)", y_label="held-out CE", x_label="tokens trained, all sub-models together (B)",
+                           xlabels=[f"{tok(m):.0f}" for m in xs], W=760, H=420)
+        body += (f"<p style='font-size:12px;color:#666'>10B to 117B: the merged model at constant LR, before any decay. 130B: after the merged decay (the better of the two starting LRs). Scores at {lr} before decay sit about 0.03 above "
+                 f"scores at {JL} for the same model quality, so compare runs at the same LR before 117B, and all runs at 130B. A missing point is a merge that was not scored or a run that has not finished.</p>")
+        show = [m for m in (38147, 57220, 95367, 133514, 190735, P["pre_end"]) if m in xs]; d3 = lambda a: "&ndash;" if None in (a, jv) else f"{a - jv:+.3f}"; rows = []
+        for r in Lg:
+            b = best(r); br = None if b is None else (r["dec_sub"] if v(r["dec_sub"]) == b else r["dec_joint"])
+            rows.append([r["label"]] + [g4(v(r["curve"].get(str(m)))) for m in show] + [g4(v(r["dec_sub"])), g4(v(r["dec_joint"])), d3(b), f4(br, "report")])
+        rows.append([f"all layers split, fixed partition, sub-model LR {JL}"] + [g4(fx.get(m)) for m in show] + ["", g4(v(V0["merged_decay"])), d3(v(V0["merged_decay"])), f4(V0["merged_decay"], "report")])
+        rows.append([f"EMO mix20, joint ({JL})"] + [g4(v(joint.get(m))) for m in show] + ["", g4(jv), "", f4(joint.get(P["end"]), "report")])
+        rows.append(["standard MoE, joint"] + [g4(v(std.get(m))) for m in show] + ["", g4(v(std.get(P["end"]))), "", f4(std.get(P["end"]), "report")])
+        body += table(["run"] + [f"{tok(m):.0f}B, before decay" for m in show] + [f"130B, decay from {lr}", f"130B, decay from {JL}", "best minus joint EMO", "130B best, reporting set"], rows)
     return card("results", "4. Split training of mixed-pool EMO (in progress)" if not all(V["merged_decay"] and V["split_decay"] for V in P["variants"].values()) or str(P["end"]) not in P["joint"] else "4. Split training of mixed-pool EMO", body)
 
 
