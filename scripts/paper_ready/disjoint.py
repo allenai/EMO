@@ -37,6 +37,7 @@ DEF = dict(lr=JOINT_LR,      # sub-model LR
            whole="",         # MoE layers kept whole in every sub-model ("all": nothing is cut, 4 full copies)
            rounds=1,         # merges between 10B and 20B, the last one included (1 = no sync; 0 = no split phase at all: the 10B model goes straight to the anneal)
            joint_bs=0,       # diagnostic, not a split: ONE full model trains 10B-20B at this batch (256 = the limit of 4 copies synced every step), 16 nodes
+           grp=False,        # with joint_bs: the one model trains as K sub-models synced every step (tiny275m.py OLMOE3_GROUPS): shared weights see the whole batch, each expert only its group's quarter
            bs=64,            # sub-model batch in sequences: 16 = each sub-model takes as many optimizer steps on its quarter as the joint run takes on all of it (1 node)
            redraw=False,     # a new random partition each round
            merge="",         # extra split_tools.py merge options; {base} = the checkpoint this round was cut from
@@ -58,6 +59,7 @@ EXPS = [
     dict(tag="noop", rounds=0, note="control: no 10B-20B phase at all, the 10B joint model annealed directly. What the split phase is worth"),
     dict(tag="joint_bs256_lr9e-4", joint_bs=256, lr="9e-4", note="bound, not a split: one full model at batch 256 (what 4 copies synced every step would be), LR doubled"),
     dict(tag="joint_bs256", joint_bs=256, note="same at LR 4.5e-4"),
+    dict(tag="grp256", joint_bs=256, grp=True, note="the split with shared weights synced every step: one model, 4 groups of ranks, each restricted to its 128 experts per layer"),
     dict(tag="soup_bs16", whole=ALL, bs=16, note="soup with batch-16 copies: is the cost of parallel training (0.033) the missing optimizer steps?"),
     dict(tag="frz_experts", env={"OLMOE3_LR_MULT": "experts=0,router=0"}, note="sub-models train only the trunk; experts and routers stay the 10B ones"),
     dict(tag="soup_r4", whole=ALL, rounds=4, note="4 full copies, averaged every 2.5B"),
@@ -76,8 +78,8 @@ def steps_for(x):
     else: e_sub = {}
     if x["joint_bs"]:
         q = x["joint_bs"] // 64; s0, s1 = B0 // q, round(B1 / q); G = f"{D_}/groups.json"; sub = f"{D_}/runs/{run('r0_sub0')}"
-        yield run("cut0"), "tool", f"{TOOLS} partition --k {K} --whole {ALL} --out {G} && {TOOLS} slice --src {JOINT_CKPT} --groups {G} --group 0 --step {s0} --batch-seqs {x['joint_bs']} --out {D_}/start", [f"joint:{B0}"]
-        yield run("r0_sub0"), "train", {**e, "OLMOE3_LR": x["lr"], "OLMOE3_STEPS": s1, "OLMOE3_LOAD_PATH": f"{DW}/start/step{s0}", "OLMOE3_BATCH_SEQS": x["joint_bs"], "_NODES": 4 * q, **x["env"]}, [run("cut0")]
+        yield run("cut0"), "tool", f"{TOOLS} partition --k {K} --whole {ALL} --out {G} && {TOOLS} slice --src {JOINT_CKPT} --groups {G} --group 0 --step {s0} --batch-seqs {x['joint_bs']} --out {D_}/start" + (f" && {TOOLS} partition --k {K} --seed 0 --out {D_}/part.json" if x["grp"] else ""), [f"joint:{B0}"]
+        yield run("r0_sub0"), "train", {**e, "OLMOE3_LR": x["lr"], "OLMOE3_STEPS": s1, "OLMOE3_LOAD_PATH": f"{DW}/start/step{s0}", "OLMOE3_BATCH_SEQS": x["joint_bs"], "_NODES": 4 * q, **({"OLMOE3_GROUPS": f"{DW}/part.json"} if x["grp"] else {}), **x["env"]}, [run("cut0")]
         yield run(f"merge{B1}"), "tool", f"{TOOLS} slice --src {sub}/step{s1} --groups {G} --group 0 --step {B1} --out {D_}/merged && rm -rf {D_}/start {sub}", [run("r0_sub0")]
     elif x["rounds"] == 0:
         yield run(f"merge{B1}"), "tool", f"{TOOLS} partition --k {K} --whole {ALL} --out {D_}/groups.json && {TOOLS} slice --src {JOINT_CKPT} --groups {D_}/groups.json --group 0 --step {B1} --out {D_}/merged", [f"joint:{B0}"]
