@@ -197,13 +197,13 @@ def main():
         if a.submit and status in ("ready", "ended early") and (not a.only or re.search(a.only, name)):
             if kind == "tool":
                 X.append({"t": time.strftime("%FT%TZ", time.gmtime())}); save()
-                r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/weka.py"), "run", "--write", "--timeout", "3h", f"set -e; git pull -q --ff-only origin ryanyxw/emo_extend; {spec}"], capture_output=True, text=True)
+                r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/weka.py"), "run", "--write", "--timeout", "3h", f"set -e; git pull -q --ff-only origin ryanyxw/emo_extend || {{ sleep $((RANDOM % 40 + 10)); git pull -q --ff-only origin ryanyxw/emo_extend; }}; {spec}"], capture_output=True, text=True)
                 X[-1].update(ok=r.returncode == 0, tail=(r.stdout + r.stderr)[-1500:]); save(); status = "DONE" if r.returncode == 0 else "FAILED (see split.json)"
                 if r.returncode == 0: done.add(name)
             else:
-                e = {**L.ENV, **spec, "OLMOE3_RANK_MB": 2}
+                mr = spec.pop("_MIN_RUNTIME", None); e = {**L.ENV, **spec, "OLMOE3_RANK_MB": 2}
                 r = subprocess.run([sys.executable, str(ROOT / "scripts/remote/launch.py"), "--name", f"paper-{name}-{time.strftime('%m%d%H%M%S')}", "--nodes", "4", "--torchrun", "--image", L.IMAGE,
-                                    "--min-runtime", "8h" if "DECAY" not in "".join(spec) and int(spec["OLMOE3_STEPS"]) != END else "4h", *[y for k, v in e.items() for y in ("--env", f"{k}={v}")], "--",
+                                    "--min-runtime", mr or ("8h" if "DECAY" not in "".join(spec) and int(spec["OLMOE3_STEPS"]) != END else "4h"), *[y for k, v in e.items() for y in ("--env", f"{k}={v}")], "--",
                                     "python", "scripts/paper_ready/tiny275m.py", "train", name, "ai2/jupiter"], capture_output=True, text=True)
                 m = re.search(r"beaker.org/ex/(\w+)", r.stdout)
                 if not m: sys.exit(f"{name}: {r.stdout}{r.stderr}")

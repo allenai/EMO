@@ -1,0 +1,44 @@
+# Disjoint-training research loop
+
+Driver: `scripts/paper_ready/disjoint.py` (experiments are the `EXPS` list; `--export` prints the results table). Started 2026-12-21.
+
+## Setting (fixed)
+
+- Start: joint EMO mix20 (275M ladder model, LR 4.5e-4) checkpoint at 10B tokens.
+- Split into 4 groups; disjoint training on partitioned data from 10B to 20B (sub-model g of a round reads that round's g-th quarter of the stream); syncs in between allowed.
+- Merge at 20B, then anneal the merged model to 0 over a further 2.2B tokens (last 10% of a 22.2B budget).
+- **The only decision metric: held-out CE (tuning set) of the annealed merged model.** Lower is better.
+- Target: joint EMO mix20 trained the same way (4.5e-4 to 20B, same anneal) = **2.3234** (before the anneal: 2.4321).
+
+## Known before the loop (LR ablation, all layers split, fixed partition, no sync)
+
+| sub-model LR | merged, 20B | annealed from sub LR | annealed from 4.5e-4 |
+|---|---|---|---|
+| 1.125e-4 | 2.4741 | 2.3824 | 2.3825 |
+| 2.25e-4 | 2.4713 | 2.3726 | 2.3781 |
+| 4.5e-4 | 2.4886 | 2.3785 | same |
+| 9e-4 | 2.5320 | 2.3965 | 2.3914 |
+| 1.8e-3 | 2.5821 | 2.4167 | 2.4217 |
+
+So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partitioning alone does nothing; whole layers never synced drift (worse before the anneal, same after); whole layers synced every 10B improved the pre-anneal curve a lot (130B result pending when the loop started).
+
+## Hypotheses
+
+- H1 step deficit: averaged (shared) weights get 4,768 optimizer steps instead of 19,073; the average of 4 runs behaves like one run with a 4x batch.
+- H2 drift: copies of averaged weights move apart; the mean of the weights is worse than any of them.
+- H3 router calibration: each group's router rows are trained against 127 others, never against the other 384.
+- H4 cut shock: a sub-model starts at 2.858 against 2.518 for the full model.
+
+## Log
+
+(newest first; one line per finished experiment, then what it changed in the plan)
+
+## Ideas not tried yet
+
+- Sum of updates instead of mean at the merge for shared weights (`--shared-scale`), per-group LR (trunk vs experts), frozen trunk in sub-models.
+- Sync frequency (2.5B, 1B, 0.5B); whole layers + sync; soup (no cut) as the bound on what parallelism alone costs.
+- Sequential hand-off of the trunk between sub-models (diagnostic: removes H1 and H2, keeps the expert partition).
+- Router: re-calibrate group scales at the merge; train sub-model routers against frozen copies of the other experts.
+- Sub-models that keep all 512 experts but train only their own group (no cut shock, full-size sub-models).
+- Overlapping groups; data assigned to sub-models by the joint router's document pools instead of at random.
+- Adam state at the merge (mean vs reset vs max of second moments); short LR warm-up after each cut.
