@@ -92,6 +92,9 @@ FIXED_STEPS, EVAL_STEPS = ints("OLMOE3_FIXED_STEPS"), ints("OLMOE3_EVAL_STEPS")
 KEEP_FINAL, EMO = env("OLMOE3_KEEP_FINAL", "1") == "1", env("OLMOE3_EMO", "0") == "1"
 EMO_RANDOM_FRAC = float(env("OLMOE3_EMO_RANDOM_FRAC", "0"))
 if not (0 <= EMO_RANDOM_FRAC < 1) or (EMO_RANDOM_FRAC and not EMO): raise SystemExit(f"OLMOE3_EMO_RANDOM_FRAC={EMO_RANDOM_FRAC} needs OLMOE3_EMO=1 and a value in [0, 1)")
+# LR multipliers per part of the model, e.g. "trunk=0,experts=1,router=1" (0 freezes): experts = routed experts' weights, router = their routers, trunk = the rest
+LR_MULT = {"trunk": 1.0, "experts": 1.0, "router": 1.0} | {k: float(v) for k, _, v in (kv.partition("=") for kv in env("OLMOE3_LR_MULT", "").split(",") if kv)}
+assert set(LR_MULT) == {"trunk", "experts", "router"}, LR_MULT
 LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
 NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
 if NODES * GPUS * RANK_MB != BATCH_SEQS:
@@ -166,8 +169,10 @@ class CheckSetup(Callback):
             for n in g["named_params"]: wd[n] = g["weight_decay"]
             # A loaded checkpoint restores the optimizer's param groups, and with them the peak LR the scheduler scales ("initial_lr"): without this
             # line a run that loads a checkpoint keeps the LR of the run that wrote it, whatever OLMOE3_LR says.
-            f = tm.scheduler.initial_lr_field; was.add(g.get(f)); g[f] = LR
-        log.info(f"PEAK LR {LR:g} (param groups had {sorted(was, key=str)})")
+            names = list(g["named_params"]); part = {"experts" if n.endswith(("routed_experts.w_up_gate", "routed_experts.w_down")) else "router" if n.endswith("routed_experts_router.weight") else "trunk" for n in names}
+            assert len(part) == 1, f"a param group mixes {part}"
+            f = tm.scheduler.initial_lr_field; was.add(g.get(f)); g[f] = LR * LR_MULT[part.pop()]
+        log.info(f"PEAK LR {LR:g} x {LR_MULT} (param groups had {sorted(was, key=str)}; now {[g[tm.scheduler.initial_lr_field] for g in tm.optim.param_groups]})")
         emb = [n for n in wd if n.endswith("embeddings.weight")]
         assert len(emb) == 1 and wd[emb[0]] == 0.0, f"embeddings are weight-decayed: {[(n, wd[n]) for n in emb]}"
         assert all(v == WEIGHT_DECAY for n, v in wd.items() if n not in emb), "unexpected weight decay group"
@@ -279,7 +284,8 @@ def build_train_module(common: CommonComponents) -> OLMoDDPTrainModuleConfig:
         optim=OLMoDDPOptimizerConfig(
             lr=LR, weight_decay=WEIGHT_DECAY, betas=(0.9, 0.95),
             group_overrides=[OptimGroupOverride(params=["*embeddings.weight"], opts={"weight_decay": 0.0}),
-                             OptimGroupOverride(params=["*routed_experts.w_up_gate", "*routed_experts.w_down"], opts={})],
+                             OptimGroupOverride(params=["*routed_experts.w_up_gate", "*routed_experts.w_down"], opts={}),
+                             *([OptimGroupOverride(params=["*routed_experts_router.weight"], opts={})] if LR_MULT["router"] != LR_MULT["trunk"] else [])],
             compile=True, dtype=DType.float32, sigma_factor=6, max_grad_norm=1.0, use_distributed=True),
         scheduler=WSD(warmup=WARMUP, decay=DECAY, decay_fraction=None) if DECAY else ConstantWithWarmup(warmup=WARMUP),
         compile_model=True, dp_config=TransformerDataParallelConfig(name=DataParallelType.ddp, reduce_grads_in_fp32=True, accumulate_grads_in_fp32=True),

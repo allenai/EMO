@@ -93,7 +93,7 @@ def main():
         print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step)); return
     assert len(a.src) == G["k"], "one --src per group, in group order"
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
-    base = load(a.base) if a.shared_scale != 1.0 else None; scaled = 0
+    base = load(a.base) if a.shared_scale != 1.0 else None; scaled = same = 0
     for key, v0 in subs[0].items():
         vs = [s[key] for s in subs]; l = expert_layer(key)
         if l is not None and str(l) in cut:
@@ -102,7 +102,7 @@ def main():
             assert bool(seen.all()), key
             out[key] = full.reshape(-1); n += 1
         elif KEY.match(key) and key.endswith(".step") or v0.dim() == 0: out[key] = torch.stack(vs).max()
-        elif all(torch.equal(v0, v) for v in vs[1:]): out[key] = v0
+        elif all(torch.equal(v0, v) for v in vs[1:]): out[key] = v0; same += key.endswith(".main")
         else:
             mean = torch.stack([v.float() for v in vs]).mean(0)
             if base is not None and key.endswith(".main"): b = base[key].float(); assert b.shape == mean.shape, key; mean = b + a.shared_scale * (mean - b); scaled += 1
@@ -112,7 +112,7 @@ def main():
         ref = load(a.same_as); bad = [k for k in ref if k.startswith("module.") and not torch.equal(ref[k], out[k])]
         assert not bad and set(ref) == set(out), f"{len(bad)} tensors differ from {a.same_as}: {bad[:5]}"; print(f"identical to {a.same_as} in all {sum(k.startswith('module.') for k in ref)} tensors")
     if base is not None: print(f"shared scale {a.shared_scale}: {scaled} averaged weight tensors moved to base + s * (mean - base)")
-    print(f"merged {len(subs)} sub-models ({n} expert tensors rebuilt); wrote", write(out, a.src[0], a.out, a.step))
+    print(f"merged {len(subs)} sub-models ({n} expert tensors rebuilt; {same} weight tensors identical in all sub-models); wrote", write(out, a.src[0], a.out, a.step))
 
 
 if __name__ == "__main__":

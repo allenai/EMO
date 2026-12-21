@@ -50,6 +50,8 @@ EXPS = [
     dict(tag="m_s2_lr2.25e-4", src=OLD("2.25e-4"), merge="--base {base} --shared-scale 2", note="old 2.25e-4 sub-models; 2 x mean update"),
     dict(tag="base", keep=True, note="plain split in this pipeline: should reproduce the LR ablation's 2.3785"),
     dict(tag="soup", whole=ALL, note="nothing cut: 4 full copies on a quarter of the data each, averaged at 20B. What parallel training alone costs"),
+    dict(tag="frz_trunk", env={"OLMOE3_LR_MULT": "trunk=0"}, note="sub-models train only their experts and routers; the trunk stays the 10B one (the merge is then exact)"),
+    dict(tag="frz_experts", env={"OLMOE3_LR_MULT": "experts=0,router=0"}, note="sub-models train only the trunk; experts and routers stay the 10B ones"),
     dict(tag="soup_r4", whole=ALL, rounds=4, note="4 full copies, averaged every 2.5B"),
     dict(tag="r4", rounds=4, note="all layers split, merged every 2.5B, same partition"),
     dict(tag="w2_r4", whole="1,3,5,7,9,11,13,15", rounds=4, note="every other MoE layer whole, merged every 2.5B"),

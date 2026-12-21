@@ -33,6 +33,8 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 
 (newest first; one line per finished experiment, then what it changed in the plan)
 
+- 2026-12-21 `m_s2_lr4.5e-4` 2.3781, `m_s2_lr2.25e-4` 2.3770, `m_s4_lr4.5e-4` (merged model broken, 8.58 before the anneal): scaling the mean update of the shared weights by 2 makes the merged model much worse before the anneal (2.61 against 2.49) and changes nothing after it (2.3785 / 2.3726 with the plain mean). **The anneal lands on about 2.378 whatever the merge does to the shared weights**, so the gap is not a too-small step of the averaged weights. Next: find which part carries the gap (frozen trunk, frozen experts, soup).
+
 ## Ideas not tried yet
 
 - Sum of updates instead of mean at the merge for shared weights (`--shared-scale`), per-group LR (trunk vs experts), frozen trunk in sub-models.
