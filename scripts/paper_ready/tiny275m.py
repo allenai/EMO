@@ -170,8 +170,9 @@ class CheckSetup(Callback):
             # A loaded checkpoint restores the optimizer's param groups, and with them the peak LR the scheduler scales ("initial_lr"): without this
             # line a run that loads a checkpoint keeps the LR of the run that wrote it, whatever OLMOE3_LR says.
             names = list(g["named_params"]); part = {"experts" if n.endswith(("routed_experts.w_up_gate", "routed_experts.w_down")) else "router" if n.endswith("routed_experts_router.weight") else "trunk" for n in names}
-            assert len(part) == 1, f"a param group mixes {part}"
-            f = tm.scheduler.initial_lr_field; was.add(g.get(f)); g[f] = LR * LR_MULT[part.pop()]
+            mult = {LR_MULT[x] for x in part}
+            assert len(mult) == 1, f"a param group mixes parts with different LR multipliers: {part}"
+            f = tm.scheduler.initial_lr_field; was.add(g.get(f)); g[f] = LR * mult.pop()
         log.info(f"PEAK LR {LR:g} x {LR_MULT} (param groups had {sorted(was, key=str)}; now {[g[tm.scheduler.initial_lr_field] for g in tm.optim.param_groups]})")
         emb = [n for n in wd if n.endswith("embeddings.weight")]
         assert len(emb) == 1 and wd[emb[0]] == 0.0, f"embeddings are weight-decayed: {[(n, wd[n]) for n in emb]}"
