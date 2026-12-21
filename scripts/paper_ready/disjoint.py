@@ -60,6 +60,7 @@ EXPS = [
     dict(tag="joint_bs256_lr9e-4", joint_bs=256, lr="9e-4", note="bound, not a split: one full model at batch 256 (what 4 copies synced every step would be), LR doubled"),
     dict(tag="joint_bs256", joint_bs=256, note="same at LR 4.5e-4"),
     dict(tag="grp256", joint_bs=256, grp=True, note="the split with shared weights synced every step: one model, 4 groups of ranks, each restricted to its 128 experts per layer"),
+    dict(tag="grp256_lr9e-4", joint_bs=256, grp=True, lr="9e-4", note="same, LR 9e-4 (the better LR of the batch-256 bound)"),
     dict(tag="soup_bs16", whole=ALL, bs=16, note="soup with batch-16 copies: is the cost of parallel training (0.033) the missing optimizer steps?"),
     dict(tag="frz_experts", env={"OLMOE3_LR_MULT": "experts=0,router=0"}, note="sub-models train only the trunk; experts and routers stay the 10B ones"),
     dict(tag="soup_r4", whole=ALL, rounds=4, note="4 full copies, averaged every 2.5B"),
