@@ -89,6 +89,8 @@ LOADER_SEED = 928_543_231
 LR, STEPS, DECAY = float(env("OLMOE3_LR", "nan")), int(env("OLMOE3_STEPS", "0")), int(env("OLMOE3_DECAY_STEPS", "0"))
 LOAD_PATH, HARD_STOP = env("OLMOE3_LOAD_PATH") or None, int(env("OLMOE3_HARD_STOP", "0")) or None
 FIXED_STEPS, EVAL_STEPS = ints("OLMOE3_FIXED_STEPS"), ints("OLMOE3_EVAL_STEPS")
+REWARM = ints("OLMOE3_REWARM")   # "N,FROM": a second warm-up, the LR ramps linearly from 0 at step FROM to its scheduled value at step FROM+N (after a cut or a merge)
+assert len(REWARM) in (0, 2), REWARM
 KEEP_FINAL, EMO = env("OLMOE3_KEEP_FINAL", "1") == "1", env("OLMOE3_EMO", "0") == "1"
 EMO_RANDOM_FRAC = float(env("OLMOE3_EMO_RANDOM_FRAC", "0"))
 if not (0 <= EMO_RANDOM_FRAC < 1) or (EMO_RANDOM_FRAC and not EMO): raise SystemExit(f"OLMOE3_EMO_RANDOM_FRAC={EMO_RANDOM_FRAC} needs OLMOE3_EMO=1 and a value in [0, 1)")
@@ -193,6 +195,19 @@ class CheckSetup(Callback):
         p = dict(tm.model.named_parameters()); kda = [n for n in p if n.endswith(("A_log", "dt_bias"))]
         assert len(kda) == 2 * (N_LAYERS - len(FULL_ATTENTION_LAYERS)) and all(p[n].dtype == torch.float32 for n in kda), "KDA decay parameters are not FP32"
         log.info(f"SETUP OK: {emb[0]} wd 0, {len(wd) - 1} other tensors wd {WEIGHT_DECAY}, {len(kda)} KDA decay tensors FP32, start step {self.step}")
+
+
+def _rewarm(current: int) -> float: return min(1.0, max(0.0, (current - REWARM[1]) / REWARM[0]))
+
+
+@dataclass
+class RewarmWSD(WSD):
+    def get_lr(self, initial_lr, current, t_max): return super().get_lr(initial_lr, current, t_max) * _rewarm(current)
+
+
+@dataclass
+class RewarmConstant(ConstantWithWarmup):
+    def get_lr(self, initial_lr, current, t_max): return super().get_lr(initial_lr, current, t_max) * _rewarm(current)
 
 
 def install_random_pools(frac: float) -> None:
@@ -325,7 +340,7 @@ def build_train_module(common: CommonComponents) -> OLMoDDPTrainModuleConfig:
                              OptimGroupOverride(params=["*routed_experts.w_up_gate", "*routed_experts.w_down"], opts={}),
                              *([OptimGroupOverride(params=["*routed_experts_router.weight"], opts={})] if LR_MULT["router"] != LR_MULT["trunk"] else [])],
             compile=True, dtype=DType.float32, sigma_factor=6, max_grad_norm=1.0, use_distributed=True),
-        scheduler=WSD(warmup=WARMUP, decay=DECAY, decay_fraction=None) if DECAY else ConstantWithWarmup(warmup=WARMUP),
+        scheduler=(RewarmWSD if REWARM else WSD)(warmup=WARMUP, decay=DECAY, decay_fraction=None) if DECAY else (RewarmConstant if REWARM else ConstantWithWarmup)(warmup=WARMUP),
         compile_model=True, dp_config=TransformerDataParallelConfig(name=DataParallelType.ddp, reduce_grads_in_fp32=True, accumulate_grads_in_fp32=True),
         z_loss_multiplier=1e-5, max_grad_norm=1.0)
 

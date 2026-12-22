@@ -44,6 +44,19 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 - 2026-12-21 pipeline bug: the param-group check added with OLMOE3_LR_MULT rejected runs without a multiplier; `base` and `soup` sub-models crashed at start 10-12 times each. Fixed in be2338bd4.
 - 2026-12-21 `m_s2_lr4.5e-4` 2.3781, `m_s2_lr2.25e-4` 2.3770, `m_s4_lr4.5e-4` (merged model broken, 8.58 before the anneal): scaling the mean update of the shared weights by 2 makes the merged model much worse before the anneal (2.61 against 2.49) and changes nothing after it (2.3785 / 2.3726 with the plain mean). **The anneal lands on about 2.378 whatever the merge does to the shared weights**, so the gap is not a too-small step of the averaged weights. Next: find which part carries the gap (frozen trunk, frozen experts, soup).
 
+## The user's list (2026-12-22)
+
+Goal restated by the user: show that there exists a world where disjoint training works; ideally on partitioned data (no more data than joint), but more data in aggregate is acceptable, especially while exploring. The first 10B of joint training may be changed too, if something should be built into the model from the start.
+
+| Question | Experiments |
+|---|---|
+| Does the way the optimizer is split / merged make sense? | `adam_reset_m` (fresh optimizer for the anneal), `adam_reset_cut` (fresh optimizer + warm-up in sub-models) |
+| New warm-up after the split? | `rewarm` (sub-models), `dec_rewarm`, `adam_reset_m_rewarm` (after the merge) |
+| Larger batch per split? | `sub_bs256` (same data), `sub_bs256_x4` (4x data) |
+| Sub-models without the 20% random pools, or without EMO? | `no_mix`, `no_emo` |
+| Degradation in the first steps after the merge (instability)? | `probe_base` against `probe_joint`: scores 10/30/100/300/1000 steps into the anneal |
+| Change the first 10B? | todo: train 0-10B already in 4 rank groups (OLMOE3_GROUPS from step 0, possibly with a share of unrestricted ranks) so that the cut is not a shock; needs a `pre` mechanism in disjoint.py |
+
 ## Ideas not tried yet
 
 - Sum of updates instead of mean at the merge for shared weights (`--shared-scale`), per-group LR (trunk vs experts), frozen trunk in sub-models.

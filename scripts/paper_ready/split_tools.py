@@ -47,6 +47,14 @@ def load(step_dir):
     return dict(zip(keys, (t.clone() for t in load_keys(d, keys))))
 
 
+def reset_optim(sd):
+    n = 0
+    for k in sd:
+        if k.endswith((".exp_avg", ".exp_avg_sq", ".step")): sd[k] = torch.zeros_like(sd[k]); n += 1
+    assert n and n % 3 == 0, n
+    return n
+
+
 def write(sd, src, out, step, ranks=64, batch_tokens=BATCH_TOKENS):
     """<out>/step<step>: model_and_optim from sd (or a symlink to src's when sd is None) + src's trainer state pinned to `step`."""
     import torch.distributed.checkpoint as dcp
@@ -70,6 +78,7 @@ def main():
     ap.add_argument("--whole", default="", help="partition: comma list of MoE layers kept whole (every group holds all their experts; merge averages them like any shared tensor)")
     ap.add_argument("--src", type=Path, action="append"); ap.add_argument("--groups", type=Path); ap.add_argument("--group", type=int); ap.add_argument("--step", type=int)
     ap.add_argument("--batch-seqs", type=int, default=64, help="slice: the batch (sequences) of the run that will load this slice; --step counts batches of that size")
+    ap.add_argument("--reset-optim", action="store_true", help="slice, merge: write a fresh optimizer (Adam moments and step counters zero)")
     ap.add_argument("--base", type=Path, help="merge: the checkpoint the sub-models were cut from (needed by --shared-scale)")
     ap.add_argument("--shared-scale", type=float, default=1.0, help="merge: every averaged weight becomes base + s * (mean - base); 1 is the plain mean, K the sum of the sub-models' updates. Adam state is the mean")
     ap.add_argument("--same-as", type=Path, help="merge: fail unless every model tensor equals this checkpoint's (merging untouched slices must give back the model)")
@@ -91,6 +100,7 @@ def main():
                 assert str(l) in groups and sd[key].numel() % E == 0, key
                 sd[key] = sd[key].view(E, -1)[torch.tensor(groups[str(l)][a.group])].reshape(-1).contiguous(); n += 1
         assert n == 9 * len(groups), n
+        if a.reset_optim: print("fresh optimizer:", reset_optim(sd), "tensors zeroed")
         print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step, ranks=max(64, a.batch_seqs // 2), batch_tokens=a.batch_seqs * 8192)); return
     assert len(a.src) == G["k"], "one --src per group, in group order"
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
@@ -112,6 +122,7 @@ def main():
     if a.same_as:
         ref = load(a.same_as); bad = [k for k in ref if k.startswith("module.") and not torch.equal(ref[k], out[k])]
         assert not bad and set(ref) == set(out), f"{len(bad)} tensors differ from {a.same_as}: {bad[:5]}"; print(f"identical to {a.same_as} in all {sum(k.startswith('module.') for k in ref)} tensors")
+    if a.reset_optim: print("fresh optimizer:", reset_optim(out), "tensors zeroed")
     if base is not None: print(f"shared scale {a.shared_scale}: {scaled} averaged weight tensors moved to base + s * (mean - base)")
     print(f"merged {len(subs)} sub-models ({n} expert tensors rebuilt; {same} weight tensors identical in all sub-models); wrote", write(out, a.src[0], a.out, a.step))
 
