@@ -77,6 +77,11 @@ EXPS = [
     # --- 2026-12-22: joint_frz_trunk reaches 2.4123 at 20B (joint with everything trained: 2.4321), so training experts alone carries the phase. Train disjoint experts INSIDE the full model
     dict(tag="own_frz_trunk", whole=ALL, own=True, env={"OLMOE3_LR_MULT": "trunk=0"}, note="4 full-size models, each on its quarter of the data, each training only its own 128 experts per layer (+ their router rows); everything else frozen, so the merge is exact and nothing is ever synced"),
     dict(tag="own", whole=ALL, own=True, note="same with the trunk trained in every sub-model and averaged at the merge"),
+    # --- 2026-12-22: own 2.3711, own_frz_trunk 2.3796 (merged at 20B: 2.5639 and 2.9787, each sub-model alone 2.474 / 2.446). Four blocks of experts each fitted against the other three stale ones: the sum of the four updates overshoots
+    dict(tag="own_frz_trunk_s0.5", whole=ALL, own=True, keep=True, env={"OLMOE3_LR_MULT": "trunk=0"}, merge="--base {base} --own-scale 0.5", note="own_frz_trunk, every expert moved only half-way from the 10B model to its owner's copy at the merge (damped sum of the four updates)"),
+    dict(tag="own_r4", whole=ALL, own=True, rounds=4, note="own, merged every 2.5B (each expert's stale neighbours are refreshed 3 times)"),
+    dict(tag="own_frz_trunk_r4", whole=ALL, own=True, rounds=4, env={"OLMOE3_LR_MULT": "trunk=0"}, note="own_frz_trunk, merged every 2.5B"),
+    dict(tag="w2_r4_no_emo", whole="1,3,5,7,9,11,13,15", rounds=4, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="the two best splits together: every other MoE layer whole, merged every 2.5B (2.3624), sub-models with standard routing (2.3675)"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
