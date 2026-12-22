@@ -11,7 +11,7 @@ Beaker mounts weka read-write only, so without --write the command runs as user 
 owner-only ones (credentials). Commands and output are stored in Beaker, readable by anyone at Ai2. hammond is one shared node: no heavy CPU
 work. Needs only python3 and a logged-in `beaker` CLI.
 """
-import argparse, json, re, secrets, shlex, subprocess, sys, tempfile, time
+import argparse, json, os, re, secrets, shlex, subprocess, sys, tempfile, time
 from pathlib import Path
 
 IMAGE = "ai2/cuda12.8-ubuntu22.04-notorch"; BUCKET = "oe-training-default"; HOME = "ryanwang"
@@ -27,6 +27,10 @@ def beaker(*args):
     return r.returncode, r.stdout, re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr)
 
 
+# hammond is the CPU-only cluster (one node); when it is cordoned the job may also land, without GPUs, on a free CPU slot of these weka-mounted clusters
+CLUSTERS = os.environ.get("WEKA_PY_CLUSTERS", "ai2/hammond,ai2/saturn,ai2/neptune,ai2/ceres").split(",")
+
+
 def job(cmd, write, timeout, name, workspace, detach=False):
     """Submit, wait, print the log. Returns (exit code, result dataset id)."""
     inner = ["bash", "-c", cmd] if write else ["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "env", "HOME=/tmp", "bash", "-c", cmd]
@@ -34,7 +38,7 @@ def job(cmd, write, timeout, name, workspace, detach=False):
     weka = lambda path, **kw: {"mountPath": path, "source": {"weka": BUCKET}, **kw}
     spec = {"version": "v2", "description": f"weka.py{' --write' if write else ''}: {cmd[:150]}", "tasks": [{
         "name": "weka", "image": {"beaker": IMAGE}, "command": ["bash", "-c", script], "result": {"path": "/results"}, "timeout": timeout,
-        "datasets": [weka(f"/weka/{BUCKET}"), weka("/root", subPath=HOME)], "constraints": {"cluster": ["ai2/hammond"]},
+        "datasets": [weka(f"/weka/{BUCKET}"), weka("/root", subPath=HOME)], "constraints": {"cluster": CLUSTERS},
         "context": {"priority": "normal", "minRuntime": "0s", "autoResume": False}}]}
     with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
         json.dump(spec, f); f.flush()
