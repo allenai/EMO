@@ -81,6 +81,7 @@ def main():
     ap.add_argument("--reset-optim", action="store_true", help="slice, merge: write a fresh optimizer (Adam moments and step counters zero)")
     ap.add_argument("--base", type=Path, help="merge: the checkpoint the sub-models were cut from (needed by --shared-scale)")
     ap.add_argument("--shared-scale", type=float, default=1.0, help="merge: every averaged weight becomes base + s * (mean - base); 1 is the plain mean, K the sum of the sub-models' updates. Adam state is the mean")
+    ap.add_argument("--own", type=Path, help="merge of full-size sub-models trained with OLMOE3_OWN: a partition file; every expert row (weights and Adam state) is taken from the sub-model that owns it instead of averaged")
     ap.add_argument("--same-as", type=Path, help="merge: fail unless every model tensor equals this checkpoint's (merging untouched slices must give back the model)")
     a = ap.parse_args(); torch.set_num_threads(8)
     if a.cmd == "partition":
@@ -104,7 +105,7 @@ def main():
         print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step, ranks=max(64, a.batch_seqs // 2), batch_tokens=a.batch_seqs * 8192)); return
     assert len(a.src) == G["k"], "one --src per group, in group order"
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
-    base = load(a.base) if a.shared_scale != 1.0 else None; scaled = same = 0
+    base = load(a.base) if a.shared_scale != 1.0 else None; scaled = same = owned = 0; own = json.loads(a.own.read_text())["groups"] if a.own else {}
     for key, v0 in subs[0].items():
         vs = [s[key] for s in subs]; l = expert_layer(key)
         if l is not None and str(l) in cut:
@@ -112,6 +113,11 @@ def main():
             for g, v in enumerate(vs): ids = torch.tensor(groups[str(l)][g]); full[ids] = v.view(len(ids), per); seen[ids] = True
             assert bool(seen.all()), key
             out[key] = full.reshape(-1); n += 1
+        elif l is not None and str(l) in own:
+            full = torch.empty(E, v0.numel() // E, dtype=v0.dtype); seen = torch.zeros(E, dtype=torch.bool)
+            for g, v in enumerate(vs): ids = torch.tensor(own[str(l)][g]); full[ids] = v.view(E, -1)[ids]; seen[ids] = True
+            assert bool(seen.all()) and v0.numel() % E == 0, key
+            out[key] = full.reshape(-1); owned += 1
         elif KEY.match(key) and key.endswith(".step") or v0.dim() == 0: out[key] = torch.stack(vs).max()
         elif all(torch.equal(v0, v) for v in vs[1:]): out[key] = v0; same += key.endswith(".main")
         else:
@@ -123,6 +129,7 @@ def main():
         ref = load(a.same_as); bad = [k for k in ref if k.startswith("module.") and not torch.equal(ref[k], out[k])]
         assert not bad and set(ref) == set(out), f"{len(bad)} tensors differ from {a.same_as}: {bad[:5]}"; print(f"identical to {a.same_as} in all {sum(k.startswith('module.') for k in ref)} tensors")
     if a.reset_optim: print("fresh optimizer:", reset_optim(out), "tensors zeroed")
+    if own: assert owned == 9 * len(own), owned; print(f"own: {owned} expert tensors taken row by row from their owners")
     if base is not None: print(f"shared scale {a.shared_scale}: {scaled} averaged weight tensors moved to base + s * (mean - base)")
     print(f"merged {len(subs)} sub-models ({n} expert tensors rebuilt; {same} weight tensors identical in all sub-models); wrote", write(out, a.src[0], a.out, a.step))
 

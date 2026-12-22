@@ -40,6 +40,7 @@ DEF = dict(lr=JOINT_LR,      # sub-model LR
            grp=False,        # with joint_bs: the one model trains as K sub-models synced every step (tiny275m.py OLMOE3_GROUPS): shared weights see the whole batch, each expert only its group's quarter
            docgrp=False,     # with joint_bs: the group is chosen per document (tiny275m.py OLMOE3_DOCGROUPS) instead of per rank: per-step-synced sub-models whose data is partitioned by content
            scratch=False,    # with joint_bs=64: the one model trains from step 0 to 20B (changes the first 10B too); its 10B and 20B checkpoints are kept with keep=True
+           own=False,        # with whole=ALL: every sub-model is the full model but trains only its own group's experts (OLMOE3_OWN); the merge takes each expert from its owner
            cut_opts="",      # extra split_tools.py slice options at the cut (--reset-optim: sub-models start with a fresh optimizer)
            start=None,       # with rounds=0: the checkpoint that goes to the anneal instead of the 10B model
            more=1,           # each sub-model trains this many times its share of steps, on its own stretch of the stream (more > 1 reads past 20B: more data than joint)
@@ -73,6 +74,9 @@ EXPS = [
     dict(tag="docgrp", joint_bs=64, docgrp=True, note="per-step-synced split where each document picks its group of 128 experts (most router mass in the first MoE layer; 20% random); random expert partition of the joint 10B model; anneal and scoring unrestricted"),
     dict(tag="docgrp_h", joint_bs=64, docgrp=True, env=HIER, dec_env={**HIER, "OLMOE3_DOCGROUPS": "{dw}/part.json"}, note="same, and the model stays that way: anneal and scoring also route each document inside its group"),
     dict(tag="scratch_docgrp", joint_bs=64, docgrp=True, scratch=True, keep=True, env=HIER, dec_env={**HIER, "OLMOE3_DOCGROUPS": "{dw}/part.json"}, note="the first 10B changed: document-chosen groups from step 0 to 20B (one model = per-step sync), anneal and scoring the same way. Is a model built as 4 document-level sub-models as good as joint EMO?"),
+    # --- 2026-12-22: joint_frz_trunk reaches 2.4123 at 20B (joint with everything trained: 2.4321), so training experts alone carries the phase. Train disjoint experts INSIDE the full model
+    dict(tag="own_frz_trunk", whole=ALL, own=True, env={"OLMOE3_LR_MULT": "trunk=0"}, note="4 full-size models, each on its quarter of the data, each training only its own 128 experts per layer (+ their router rows); everything else frozen, so the merge is exact and nothing is ever synced"),
+    dict(tag="own", whole=ALL, own=True, note="same with the trunk trained in every sub-model and averaged at the merge"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
@@ -122,15 +126,16 @@ def steps_for(x):
             if x["more"] > 1: n = [x["more"] * (b1 - b0) // K] * K; st = [b0 + g * n[0] for g in range(K)]
             s0 = [cv(s) for s in st]; s1 = [s0[g] + max(1, round(n[g] * 64 / bs)) for g in range(K)]      # each sub-model's first and last step, counted in its own batches
             src = JOINT_CKPT if r == 0 else f"{D_}/merged/step{b0}"; G = f"{D_}/r{r}/groups.json"
-            yield run(f"cut{r}"), "tool", " && ".join([f"{TOOLS} partition --k {K} --seed {r if x['redraw'] else 0}{' --whole ' + whole if whole else ''} --out {G}"] + [
+            P = f"r{r}/part.json"; assert not x["own"] or full
+            yield run(f"cut{r}"), "tool", " && ".join([f"{TOOLS} partition --k {K} --seed {r if x['redraw'] else 0}{' --whole ' + whole if whole else ''} --out {G}"] + ([f"{TOOLS} partition --k {K} --seed {r if x['redraw'] else 0} --out {D_}/{P}"] if x["own"] else []) + [
                 f"{TOOLS} slice --src {src} --groups {G} --group {g} --step {s0[g]} --batch-seqs {bs} {x['cut_opts']} --out {D_}/r{r}/start/g{g}" for g in range(K)]), [f"joint:{B0}" if r == 0 else run(f"merge{b0}")]
             for g in range(K):
                 yield run(f"r{r}_sub{g}"), "train", {**e, "OLMOE3_LR": x["lr"], "OLMOE3_NUM_EXPERTS": 512 if full else 512 // K, **({"OLMOE3_WHOLE_LAYERS": whole} if whole and not full else {}),
-                                                     "OLMOE3_STEPS": s1[g], "OLMOE3_LOAD_PATH": f"{DW}/r{r}/start/g{g}/step{s0[g]}", **e_sub, **fmt(x["env"], start=s0[g])}, [run(f"cut{r}")]
+                                                     "OLMOE3_STEPS": s1[g], "OLMOE3_LOAD_PATH": f"{DW}/r{r}/start/g{g}/step{s0[g]}", **({"OLMOE3_OWN": f"{DW}/{P}:{g}"} if x["own"] else {}), **e_sub, **fmt(x["env"], start=s0[g])}, [run(f"cut{r}")]
             subs = [f"{D_}/runs/{run(f'r{r}_sub{g}')}" for g in range(K)]
-            rm = f"rm -rf {D_}/r{r}/start" + ("" if last and x["keep"] else " " + " ".join(subs)) + ("" if r == 0 else f" {D_}/merged/step{b0}")
+            rm = f"rm -rf {D_}/r{r}/start" + (f" {D_}/{P}" if x["own"] else "") + ("" if last and x["keep"] else " " + " ".join(subs)) + ("" if r == 0 else f" {D_}/merged/step{b0}")
             yield run(f"merge{b1}"), "tool", " && ".join([f"{TOOLS} merge {' '.join(f'--src {subs[g]}/step{s1[g]}' for g in range(K))} --groups {G} --step {b1} --out {D_}/merged "
-                                                         + x["merge"].format(base=src), rm]), [run(f"r{r}_sub{g}") for g in range(K)]
+                                                         + (f"--own {D_}/{P} " if x["own"] else "") + x["merge"].format(base=src), rm]), [run(f"r{r}_sub{g}") for g in range(K)]
     yield run("dec"), "train", {**e, "OLMOE3_LR": x["dec_lr"], "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DEC, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{DW}/merged/step{B1}", **fmt(x["dec_env"], start=B1, dw=DW)}, [run(f"merge{B1}")]
     yield run("clean"), "tool", f"rm -rf {D_}/merged {D_}/runs/{run('dec')}/step*" + ("" if x["keep"] else f" {D_}/runs/dj_{tag}_r*"), [run("dec")]
 

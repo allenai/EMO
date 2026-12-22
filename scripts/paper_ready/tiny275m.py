@@ -107,6 +107,10 @@ GROUPS = env("OLMOE3_GROUPS") or None
 # every shared weight synced each step and the data partitioned by document content. OLMOE3_DOCGROUPS_EVAL=1 routes the same way at evaluation
 # (the pool is then the whole group); default is the unrestricted model.
 DOCGROUPS, DOCGROUPS_EVAL = env("OLMOE3_DOCGROUPS") or None, env("OLMOE3_DOCGROUPS_EVAL", "0") == "1"
+# "<partition file>:<g>": the model keeps every expert and routes as always, but only group g's experts (and their router rows) are trained; the rows of
+# all other experts are frozen (gradient zeroed before the optimizer step, values put back after it). K such runs on K parts of the data train disjoint
+# sets of experts, each inside the full model; split_tools.py merge --own takes every expert from its owner.
+OWN = env("OLMOE3_OWN") or None
 LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
 NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
 if NODES * GPUS * RANK_MB != BATCH_SEQS:
@@ -195,6 +199,16 @@ class CheckSetup(Callback):
                     m._group_mask = mask.to(get_default_device()); m._group_size = len(idx); n += 1
             assert n == N_LAYERS - 1, f"{n} EMO routers got a group mask"
             log.info(f"GROUPS: rank {get_rank()}/{get_world_size()} is group {g} of {k}; {n} routers masked to {len(idx)} experts each")
+        self.frozen = []
+        if OWN:
+            path, g = OWN.rsplit(":", 1); G = json.loads(Path(path).read_text())["groups"]
+            for name, p in tm.model.named_parameters():
+                m = re.search(r"blocks\.(\d+)\.", name)
+                if m and name.endswith(("routed_experts.w_up_gate", "routed_experts.w_down", "routed_experts_router.weight")):
+                    assert p.shape[0] == NUM_EXPERTS, (name, p.shape); keep = torch.ones(NUM_EXPERTS, dtype=torch.bool); keep[torch.tensor(G[m.group(1)][int(g)])] = False
+                    idx = keep.nonzero().flatten().to(p.device); self.frozen.append((p, idx, p.detach()[idx].clone()))
+            assert len(self.frozen) == 3 * (N_LAYERS - 1), len(self.frozen)
+            log.info(f"OWN: group {g} of {path}: {len(self.frozen)} expert tensors, {len(idx)} of {NUM_EXPERTS} rows frozen in each")
         if DOCGROUPS:
             from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
             G = json.loads(Path(DOCGROUPS).read_text())["groups"]; R = {int(re.search(r"blocks\.(\d+)\.", name).group(1)): m for name, m in tm.model.named_modules() if isinstance(m, EmoRouterV2)}
@@ -213,7 +227,13 @@ class CheckSetup(Callback):
         assert len(kda) == 2 * (N_LAYERS - len(FULL_ATTENTION_LAYERS)) and all(p[n].dtype == torch.float32 for n in kda), "KDA decay parameters are not FP32"
         log.info(f"SETUP OK: {emb[0]} wd 0, {len(wd) - 1} other tensors wd {WEIGHT_DECAY}, {len(kda)} KDA decay tensors FP32, start step {self.step}")
 
+    def pre_optim_step(self):
+        for p, idx, _ in self.frozen:
+            if p.grad is not None: p.grad.index_fill_(0, idx, 0.0)
+
     def post_step(self):
+        with torch.no_grad():
+            for p, idx, snap in self.frozen: p.index_copy_(0, idx, snap)
         if DOCGROUPS and self.step % 500 == 0 and get_rank() == 0:
             n = DG["n"]; log.info(f"DOCGROUPS step {self.step}: token share per group on rank 0 over the last 500 steps {[round(v, 3) for v in (n / n.sum().clamp(min=1)).tolist()]}"); n.zero_()
 
