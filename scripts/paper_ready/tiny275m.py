@@ -186,7 +186,7 @@ class CheckSetup(Callback):
                     idx = G[re.search(r"blocks\.(\d+)\.", name).group(1)][g]; mask = torch.zeros(m.num_experts, dtype=torch.bool); mask[torch.tensor(idx)] = True
                     m._group_mask = mask.to(get_default_device()); m._group_size = len(idx); n += 1
             assert n == N_LAYERS - 1, f"{n} EMO routers got a group mask"
-            log.info(f"GROUPS: rank {get_rank()}/{get_world_size()} is group {g} of {k}; {n} routers masked to {m._group_size} experts each")
+            log.info(f"GROUPS: rank {get_rank()}/{get_world_size()} is group {g} of {k}; {n} routers masked to {len(idx)} experts each")
         emb = [n for n in wd if n.endswith("embeddings.weight")]
         assert len(emb) == 1 and wd[emb[0]] == 0.0, f"embeddings are weight-decayed: {[(n, wd[n]) for n in emb]}"
         assert all(v == WEIGHT_DECAY for n, v in wd.items() if n not in emb), "unexpected weight decay group"
