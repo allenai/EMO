@@ -101,6 +101,12 @@ assert set(LR_MULT) == {"trunk", "experts", "router"}, LR_MULT
 # its documents may only use that group's experts in each layer (router logits of the others are -inf in training; pools are drawn in 16..group size).
 # Shared weights get the gradient of the whole batch, each expert only that of its group's ranks. Eval is the full model.
 GROUPS = env("OLMOE3_GROUPS") or None
+# A partition file of split_tools.py, like OLMOE3_GROUPS, but the group is chosen per DOCUMENT instead of per rank: in the first MoE layer a document takes
+# the group that holds the most of its summed router score (with OLMOE3_EMO_RANDOM_FRAC, that share of documents takes a random group), and in every layer
+# it is routed inside that group only (logits of the other groups -inf, pools drawn in 16..group size). One model trained this way is K sub-models with
+# every shared weight synced each step and the data partitioned by document content. OLMOE3_DOCGROUPS_EVAL=1 routes the same way at evaluation
+# (the pool is then the whole group); default is the unrestricted model.
+DOCGROUPS, DOCGROUPS_EVAL = env("OLMOE3_DOCGROUPS") or None, env("OLMOE3_DOCGROUPS_EVAL", "0") == "1"
 LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
 NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
 if NODES * GPUS * RANK_MB != BATCH_SEQS:
@@ -189,12 +195,27 @@ class CheckSetup(Callback):
                     m._group_mask = mask.to(get_default_device()); m._group_size = len(idx); n += 1
             assert n == N_LAYERS - 1, f"{n} EMO routers got a group mask"
             log.info(f"GROUPS: rank {get_rank()}/{get_world_size()} is group {g} of {k}; {n} routers masked to {len(idx)} experts each")
+        if DOCGROUPS:
+            from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+            G = json.loads(Path(DOCGROUPS).read_text())["groups"]; R = {int(re.search(r"blocks\.(\d+)\.", name).group(1)): m for name, m in tm.model.named_modules() if isinstance(m, EmoRouterV2)}
+            assert len(R) == N_LAYERS - 1, f"{len(R)} EMO routers"
+            for L, m in R.items():
+                M = torch.zeros(len(G[str(L)]), m.num_experts, dtype=torch.bool)
+                for g, idx in enumerate(G[str(L)]): M[g, torch.tensor(idx)] = True
+                assert (M.sum(0) == 1).all() and len(set(M.sum(1).tolist())) == 1, f"layer {L}: not a partition into equal groups"
+                m._dg_masks = M.to(get_default_device()); m._dg_size = int(M[0].sum()); m._dg_leader = L == min(R)
+            DG["n"] = torch.zeros(M.shape[0], device=get_default_device())
+            log.info(f"DOCGROUPS: {len(R)} routers, {M.shape[0]} groups of {m._dg_size} experts, group chosen per document in block {min(R)}; at evaluation {'the same' if DOCGROUPS_EVAL else 'unrestricted'}")
         emb = [n for n in wd if n.endswith("embeddings.weight")]
         assert len(emb) == 1 and wd[emb[0]] == 0.0, f"embeddings are weight-decayed: {[(n, wd[n]) for n in emb]}"
         assert all(v == WEIGHT_DECAY for n, v in wd.items() if n not in emb), "unexpected weight decay group"
         p = dict(tm.model.named_parameters()); kda = [n for n in p if n.endswith(("A_log", "dt_bias"))]
         assert len(kda) == 2 * (N_LAYERS - len(FULL_ATTENTION_LAYERS)) and all(p[n].dtype == torch.float32 for n in kda), "KDA decay parameters are not FP32"
         log.info(f"SETUP OK: {emb[0]} wd 0, {len(wd) - 1} other tensors wd {WEIGHT_DECAY}, {len(kda)} KDA decay tensors FP32, start step {self.step}")
+
+    def post_step(self):
+        if DOCGROUPS and self.step % 500 == 0 and get_rank() == 0:
+            n = DG["n"]; log.info(f"DOCGROUPS step {self.step}: token share per group on rank 0 over the last 500 steps {[round(v, 3) for v in (n / n.sum().clamp(min=1)).tolist()]}"); n.zero_()
 
 
 def _rewarm(current: int) -> float: return min(1.0, max(0.0, (current - REWARM[1]) / REWARM[0]))
@@ -210,6 +231,10 @@ class RewarmConstant(ConstantWithWarmup):
     def get_lr(self, initial_lr, current, t_max): return super().get_lr(initial_lr, current, t_max) * _rewarm(current)
 
 
+RP = {"training": False, "mask": None}   # what the random-pool hook knows about the router that is running
+DG = {"seg": None, "grp": None, "n": None}   # OLMOE3_DOCGROUPS: segment ids of the running forward pass, each token's group, tokens per group since the last log line
+
+
 def install_random_pools(frac: float) -> None:
     """EMO "mix" pools, as in scripts/sparse_experts/olmoe3_275m.py: in training a Bernoulli(frac) subset of the documents gets a uniformly random pool
     of d experts (d drawn as always) instead of the d experts with the largest summed router score. EmoRouterV2.forward keeps each document's top-d of
@@ -220,7 +245,7 @@ def install_random_pools(frac: float) -> None:
     import olmo_core.ops.moe as ops_mod
     from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
     assert not os.environ.get("OLMO_PROFILE_EMO_DOCUMENT_POOL"), "the profiled pool path bypasses doc_sum_scatter"
-    state = {"training": False, "mask": None}; real = ops_mod.doc_sum_scatter
+    state = RP; real = ops_mod.doc_sum_scatter
 
     def doc_sum_scatter(per_token: torch.Tensor, segment_ids: torch.Tensor) -> torch.Tensor:
         if not state["training"]: return real(per_token, segment_ids)
@@ -263,6 +288,47 @@ def install_groups() -> None:
 if GROUPS:
     assert EMO, "OLMOE3_GROUPS needs EMO routing"
     install_groups()
+
+
+def install_docgroups() -> None:
+    """OLMOE3_DOCGROUPS: router hooks; CheckSetup.pre_train gives every router its layer's group masks. Must be installed after install_random_pools."""
+    import olmo_core.ops.moe as ops_mod
+    from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+    logits0, sizes0, forward0 = EmoRouterV2.get_expert_logits, EmoRouterV2._pool_sizes, EmoRouterV2.forward
+    on = lambda self: getattr(self, "_dg_masks", None) is not None and (self.training or DOCGROUPS_EVAL)
+
+    def get_expert_logits(self, x):
+        out = logits0(self, x)
+        if not on(self): return out
+        M, seg = self._dg_masks, DG["seg"]
+        if self._dg_leader:
+            with torch.no_grad():
+                doc = ops_mod.doc_sum_scatter(out.float().softmax(dim=-1), seg)                # each document's summed score per expert, at every token
+                grp = (doc @ M.t().to(doc.dtype)).argmax(dim=-1)                                # the group holding the most of it
+                if self.training and EMO_RANDOM_FRAC:
+                    coin = (torch.rand(seg.shape, device=seg.device) < EMO_RANDOM_FRAC).gather(1, seg)
+                    grp = torch.where(coin, torch.randint(M.shape[0], seg.shape, device=seg.device).gather(1, seg), grp)
+                if self.training: DG["n"] = DG["n"] + torch.bincount(grp.flatten(), minlength=M.shape[0])
+            DG["grp"] = grp
+        mask = M[DG["grp"]]
+        if self.training: RP["mask"] = mask                                                     # a random pool is drawn inside the document's group
+        return out.masked_fill(~mask, float("-inf"))
+
+    def _pool_sizes(self, segment_ids):
+        if not on(self): return sizes0(self, segment_ids)
+        if not self.training: return torch.full_like(segment_ids, min(self.emo.eval_pool_size(), self._dg_size))
+        return torch.randint(self.emo.min_document_expert_pool, self._dg_size + 1, segment_ids.shape, device=segment_ids.device).gather(1, segment_ids)
+
+    def forward(self, *args, **kwargs):
+        DG["seg"] = kwargs["segment_ids"]
+        return forward0(self, *args, **kwargs)
+
+    EmoRouterV2.get_expert_logits = get_expert_logits; EmoRouterV2._pool_sizes = _pool_sizes; EmoRouterV2.forward = forward
+
+
+if DOCGROUPS:
+    assert EMO and not GROUPS, "OLMOE3_DOCGROUPS needs EMO routing and excludes OLMOE3_GROUPS"
+    install_docgroups()
 
 
 def norm() -> LayerNormConfig: return LayerNormConfig(name=LayerNormType.rms, eps=1e-6, bias=False, dtype=DType.float32)
