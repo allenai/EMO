@@ -205,8 +205,8 @@ class CheckSetup(Callback):
             for name, p in tm.model.named_parameters():
                 m = re.search(r"blocks\.(\d+)\.", name)
                 if m and name.endswith(("routed_experts.w_up_gate", "routed_experts.w_down", "routed_experts_router.weight")):
-                    assert p.shape[0] == NUM_EXPERTS, (name, p.shape); keep = torch.ones(NUM_EXPERTS, dtype=torch.bool); keep[torch.tensor(G[m.group(1)][int(g)])] = False
-                    idx = keep.nonzero().flatten().to(p.device); self.frozen.append((p, idx, p.detach()[idx].clone()))
+                    assert p.numel() % NUM_EXPERTS == 0 and (p.dim() == 1 or p.shape[0] == NUM_EXPERTS), (name, p.shape); keep = torch.ones(NUM_EXPERTS, dtype=torch.bool); keep[torch.tensor(G[m.group(1)][int(g)])] = False
+                    idx = keep.nonzero().flatten().to(p.device); self.frozen.append((p, idx, p.detach().view(NUM_EXPERTS, -1)[idx].clone()))
             assert len(self.frozen) == 3 * (N_LAYERS - 1), len(self.frozen)
             log.info(f"OWN: group {g} of {path}: {len(self.frozen)} expert tensors, {len(idx)} of {NUM_EXPERTS} rows frozen in each")
         if DOCGROUPS:
@@ -229,11 +229,11 @@ class CheckSetup(Callback):
 
     def pre_optim_step(self):
         for p, idx, _ in self.frozen:
-            if p.grad is not None: p.grad.index_fill_(0, idx, 0.0)
+            if p.grad is not None: p.grad.view(NUM_EXPERTS, -1).index_fill_(0, idx, 0.0)
 
     def post_step(self):
         with torch.no_grad():
-            for p, idx, snap in self.frozen: p.index_copy_(0, idx, snap)
+            for p, idx, snap in self.frozen: p.view(NUM_EXPERTS, -1).index_copy_(0, idx, snap)
         if DOCGROUPS and self.step % 500 == 0 and get_rank() == 0:
             n = DG["n"]; log.info(f"DOCGROUPS step {self.step}: token share per group on rank 0 over the last 500 steps {[round(v, 3) for v in (n / n.sum().clamp(min=1)).tolist()]}"); n.zero_()
 
