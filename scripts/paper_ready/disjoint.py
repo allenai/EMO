@@ -88,7 +88,8 @@ EXPS = [
     dict(tag="rewarm", env={"OLMOE3_REWARM": "500,{start}"}, note="each sub-model starts with a 500-step warm-up from 0 after the cut"),
     dict(tag="adam_reset_cut", cut_opts="--reset-optim", env={"OLMOE3_REWARM": "500,{start}"}, note="sub-models start with a fresh optimizer and a 500-step warm-up"),
     dict(tag="sub_bs256", bs=256, note="each sub-model at batch 256 on its quarter (1,192 steps): the opposite of bs16, same data"),
-    dict(tag="sub_bs256_x4", bs=256, more=4, note="each sub-model at batch 256 for 4,768 steps = 10B tokens each, 4x the joint run's data in aggregate"),
+    # parked 2026-12-22 (four 16-node jobs were holding up a dozen 4-node ones on a full cluster; sub_bs256 says batch 256 in sub-models does not help):
+    # dict(tag="sub_bs256_x4", bs=256, more=4, note="each sub-model at batch 256 for 4,768 steps = 10B tokens each, 4x the joint run's data in aggregate"),
     dict(tag="joint_frz_trunk", joint_bs=64, env={"OLMOE3_LR_MULT": "trunk=0"}, note="reference for frz_trunk, not a split: the joint model 10B-20B training only experts and routers. What expert-only training is worth without the cut"),
     dict(tag="soup_bs16", whole=ALL, bs=16, note="soup with batch-16 copies: is the cost of parallel training (0.033) the missing optimizer steps?"),
     dict(tag="frz_experts", env={"OLMOE3_LR_MULT": "experts=0,router=0"}, note="sub-models train only the trunk; experts and routers stay the 10B ones"),
