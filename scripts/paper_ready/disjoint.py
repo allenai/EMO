@@ -45,6 +45,7 @@ DEF = dict(lr=JOINT_LR,      # sub-model LR
            start=None,       # with rounds=0: the checkpoint that goes to the anneal instead of the 10B model
            more=1,           # each sub-model trains this many times its share of steps, on its own stretch of the stream (more > 1 reads past 20B: more data than joint)
            bs=64,            # sub-model batch in sequences: 16 = each sub-model takes as many optimizer steps on its quarter as the joint run takes on all of it (1 node)
+           nodes=0,          # 1 or 2: every job of the experiment (batch 64) runs on this many nodes with gradient accumulation (OLMOE3_ACCUM) instead of 4; schedules sooner, ~4/nodes times slower, load-balancing window nodes x 16 sequences
            redraw=False,     # a new random partition each round
            merge="",         # extra split_tools.py merge options; {base} = the checkpoint this round was cut from
            env={},           # extra env of the sub-model runs
@@ -78,6 +79,8 @@ EXPS = [
     dict(tag="own_frz_trunk", whole=ALL, own=True, env={"OLMOE3_LR_MULT": "trunk=0"}, note="4 full-size models, each on its quarter of the data, each training only its own 128 experts per layer (+ their router rows); everything else frozen, so the merge is exact and nothing is ever synced"),
     dict(tag="own", whole=ALL, own=True, note="same with the trunk trained in every sub-model and averaged at the merge"),
     # --- 2026-12-22: own 2.3711, own_frz_trunk 2.3796 (merged at 20B: 2.5639 and 2.9787, each sub-model alone 2.474 / 2.446). Four blocks of experts each fitted against the other three stale ones: the sum of the four updates overshoots
+    # --- 2026-12-23: jupiter full, 4-node jobs queued 7 h. 1 and 2 nodes run out of memory at batch 64 (activations, not parameters), so fewer nodes means gradient accumulation and a smaller load-balancing window. Check that it reproduces base (2.3785, merged 2.4885)
+    dict(tag="base_n1", nodes=1, note="base again, every job on ONE node with 4 accumulated micro-batches of 16 sequences: does it reproduce base? If yes, the loop can run on single nodes"),
     dict(tag="own_frz_trunk_s0.5", whole=ALL, own=True, keep=True, env={"OLMOE3_LR_MULT": "trunk=0"}, merge="--base {base} --own-scale 0.5", note="own_frz_trunk, every expert moved only half-way from the 10B model to its owner's copy at the merge (damped sum of the four updates)"),
     dict(tag="own_r4", whole=ALL, own=True, rounds=4, note="own, merged every 2.5B (each expert's stale neighbours are refreshed 3 times)"),
     dict(tag="own_frz_trunk_r4", whole=ALL, own=True, rounds=4, env={"OLMOE3_LR_MULT": "trunk=0"}, note="own_frz_trunk, merged every 2.5B"),
@@ -109,6 +112,7 @@ def steps_for(x):
     tag = x["tag"]; D_, DW = f"paper_ready/disjoint/{tag}", f"{L.W}/disjoint/{tag}"; run = lambda n: f"dj_{tag}_{n}"
     whole = ALL if x["whole"] == "all" else x["whole"]; full = whole == ALL
     e = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": f"disjoint,dj_{tag}", "OLMOE3_SAVE_ROOT": f"{DW}/runs", "_MIN_RUNTIME": "2h"}
+    if x["nodes"]: assert x["bs"] == 64 and not x["joint_bs"] and x["nodes"] in (1, 2); e.update({"_NODES": x["nodes"], "OLMOE3_ACCUM": 1, "_MIN_RUNTIME": "4h"})
     bs = x["bs"]; cv = lambda s: s * 64 // bs; assert bs in (16, 64, 256) and (x["more"] == 1 or x["rounds"] == 1)    # steps at batch 64 -> steps at batch bs
     e_sub = {} if bs == 64 else {"OLMOE3_BATCH_SEQS": bs, "_NODES": bs // 16, "_MIN_RUNTIME": "8h"}
     fmt = lambda d, **kw: {k: v.format(**kw) if isinstance(v, str) else v for k, v in d.items()}

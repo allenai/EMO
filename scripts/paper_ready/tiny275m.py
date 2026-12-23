@@ -113,7 +113,10 @@ DOCGROUPS, DOCGROUPS_EVAL = env("OLMOE3_DOCGROUPS") or None, env("OLMOE3_DOCGROU
 OWN = env("OLMOE3_OWN") or None
 LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
 NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
-if NODES * GPUS * RANK_MB != BATCH_SEQS:
+# OLMOE3_ACCUM=1 allows fewer GPUs than the batch needs: each rank then accumulates gradients over BATCH_SEQS / (ranks x RANK_MB) micro-batches per step.
+# Same optimizer step count and data, but the load-balancing loss is computed per micro-batch pass (ranks x RANK_MB sequences) instead of over all 64.
+ACCUM = env("OLMOE3_ACCUM", "0") == "1"
+if NODES * GPUS * RANK_MB != BATCH_SEQS and not (ACCUM and BATCH_SEQS % (NODES * GPUS * RANK_MB) == 0):
     raise SystemExit(f"{NODES} nodes x {GPUS} GPUs x OLMOE3_RANK_MB={RANK_MB} != {BATCH_SEQS} sequences: accumulation would change the load-balancing window")
 if not (LR > 0 and STEPS > WARMUP and 0 <= DECAY <= STEPS - WARMUP):
     raise SystemExit(f"bad schedule: OLMOE3_LR={LR} OLMOE3_STEPS={STEPS} OLMOE3_DECAY_STEPS={DECAY}")
