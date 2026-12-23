@@ -93,6 +93,10 @@ EXPS = [
     # --- 2026-12-23: every data-partitioned split lands at 2.362-2.379 whatever the merge looks like before the anneal. Existence test with the data constraint lifted (the user allows it): sub-models on 2 nodes
     dict(tag="x4", more=4, sub_nodes=2, note="plain split, each sub-model trains 19,072 steps on its own stretch of the stream (10B tokens each, 4x the joint run's data in aggregate, as many optimizer steps as the joint run)"),
     dict(tag="x2", more=2, sub_nodes=2, note="same with 2x (5B tokens per sub-model)"),
+    # --- 2026-12-23: w2_r4_no_emo 2.3508 (merged 2.3787): the two gains add up. Push each knob
+    dict(tag="w2_r8_no_emo", whole="1,3,5,7,9,11,13,15", rounds=8, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w2_r4_no_emo merged twice as often (every 1.25B)"),
+    dict(tag="w3_r4_no_emo", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="two of every three MoE layers whole (only layers 3,6,9,12,15 cut), merged every 2.5B, standard routing in sub-models"),
+    dict(tag="r4_no_emo", rounds=4, sub_nodes=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="all layers cut, merged every 2.5B, standard routing in sub-models: what the whole layers are worth in w2_r4_no_emo (r4 with EMO: 2.3780)"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
