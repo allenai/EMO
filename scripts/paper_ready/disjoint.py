@@ -97,6 +97,8 @@ EXPS = [
     dict(tag="w2_r8_no_emo", whole="1,3,5,7,9,11,13,15", rounds=8, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w2_r4_no_emo merged twice as often (every 1.25B)"),
     dict(tag="w3_r4_no_emo", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="two of every three MoE layers whole (only layers 3,6,9,12,15 cut), merged every 2.5B, standard routing in sub-models"),
     dict(tag="r4_no_emo", rounds=4, sub_nodes=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="all layers cut, merged every 2.5B, standard routing in sub-models: what the whole layers are worth in w2_r4_no_emo (r4 with EMO: 2.3780)"),
+    # --- 2026-12-23: x4 2.3400, x2 2.3642 (plain 2.3785): 4x the data still leaves the plain split 0.017 short. Add the best data-neutral change
+    dict(tag="no_emo_x4", more=4, sub_nodes=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="x4 with standard routing in the sub-models (no_emo gained 0.011 at 1x)"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
