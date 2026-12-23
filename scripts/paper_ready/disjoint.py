@@ -83,7 +83,8 @@ EXPS = [
     # --- 2026-12-23: jupiter full, 4-node jobs queued 7 h. 1 and 2 nodes run out of memory at batch 64 (activations, not parameters), so fewer nodes means gradient accumulation and a smaller load-balancing window. Check that it reproduces base (2.3785, merged 2.4885)
     # the full model is 3.58B parameters (weights + gradients + Adam = most of an H100); a sub-model with a quarter of the experts is ~1.1B, so it may fit 4 or 8 sequences per GPU with no accumulation at all
     dict(tag="base_s2", sub_nodes=2, note="base again, sub-models on 2 nodes at 4 sequences per GPU (no accumulation; the anneal of the full model stays on 4 nodes). Memory test + reproduction of base"),
-    dict(tag="base_s1", sub_nodes=1, note="same on 1 node at 8 sequences per GPU"),
+    # ran out of memory (76 GB allocated on an 80 GB H100) 2026-12-23:
+    # dict(tag="base_s1", sub_nodes=1, note="same on 1 node at 8 sequences per GPU"),
     dict(tag="base_n1", nodes=1, note="base again, every job on ONE node with 4 accumulated micro-batches of 16 sequences: does it reproduce base? If yes, the loop can run on single nodes"),
     dict(tag="own_frz_trunk_s0.5", whole=ALL, own=True, keep=True, env={"OLMOE3_LR_MULT": "trunk=0"}, merge="--base {base} --own-scale 0.5", note="own_frz_trunk, every expert moved only half-way from the 10B model to its owner's copy at the merge (damped sum of the four updates)"),
     dict(tag="own_r4", whole=ALL, own=True, rounds=4, note="own, merged every 2.5B (each expert's stale neighbours are refreshed 3 times)"),
