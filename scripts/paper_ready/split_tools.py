@@ -37,12 +37,12 @@ def expert_layer(key):
     return int(m.group(1)) if m and m.group(2) in EXPERT and m.group(3) != "step" else None
 
 
-def load(step_dir):
+def load(step_dir, main_only=False):
     """Every tensor of the checkpoint. The optimizer's two rolling windows (recent losses and gradient norms, used to skip outlier steps) are not
     tensors and are left out, as in the earlier experiments: the run that loads the result starts them empty."""
     from olmo_core.distributed.checkpoint import get_checkpoint_metadata, load_keys
     d = str(Path(step_dir) / "model_and_optim"); meta = get_checkpoint_metadata(d).state_dict_metadata
-    keys = [k for k in meta if k.startswith("module.")]; other = [k for k in meta if not k.startswith("module.")]
+    keys = [k for k in meta if k.startswith("module.") and (not main_only or k.endswith(".main"))]; other = [k for k in meta if not k.startswith("module.")]
     assert keys and all(k.startswith("__moe_skip_step") for k in other), other
     return dict(zip(keys, (t.clone() for t in load_keys(d, keys))))
 
@@ -106,7 +106,7 @@ def main():
         print(f"group {a.group}: cut {n} tensors; wrote", write(sd, a.src[0], a.out, a.step, ranks=max(64, a.batch_seqs // 2), batch_tokens=a.batch_seqs * 8192)); return
     assert len(a.src) == G["k"], "one --src per group, in group order"
     subs = [load(s) for s in a.src]; out = {}; assert all(set(s) == set(subs[0]) for s in subs)
-    base = load(a.base) if a.shared_scale != 1.0 or a.own_scale != 1.0 else None; scaled = same = owned = oscaled = 0; own = json.loads(a.own.read_text())["groups"] if a.own else {}
+    base = load(a.base, main_only=True) if a.shared_scale != 1.0 or a.own_scale != 1.0 else None; scaled = same = owned = oscaled = 0; own = json.loads(a.own.read_text())["groups"] if a.own else {}
     for key, v0 in subs[0].items():
         vs = [s[key] for s in subs]; l = expert_layer(key)
         if l is not None and str(l) in cut:
