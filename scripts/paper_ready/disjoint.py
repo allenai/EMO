@@ -102,6 +102,8 @@ EXPS = [
     # --- 2026-12-23: no_emo_x4 2.3217 beats the joint target (2.3234) with 4x the data. How little extra data is enough?
     dict(tag="no_emo_x2", more=2, sub_nodes=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="no_emo_x4 with 2x the data (5B tokens per sub-model)"),
     dict(tag="no_emo_x3", more=3, sub_nodes=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="same with 3x (7.5B tokens per sub-model)"),
+    # --- 2026-12-24: whole layers at 4 syncs, standard routing: 0 of 15 -> 2.3671, 8 -> 2.3508, 10 -> 2.3479. The end of that line:
+    dict(tag="soup_r4_no_emo", whole=ALL, rounds=4, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="nothing cut: 4 full copies with standard routing, averaged every 2.5B (soup_r4 with EMO: 2.3517). The bound for whole-layer splits at 4 syncs"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
