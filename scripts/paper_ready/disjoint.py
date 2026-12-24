@@ -104,6 +104,8 @@ EXPS = [
     dict(tag="no_emo_x3", more=3, sub_nodes=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="same with 3x (7.5B tokens per sub-model)"),
     # --- 2026-12-24: whole layers at 4 syncs, standard routing: 0 of 15 -> 2.3671, 8 -> 2.3508, 10 -> 2.3479. The end of that line:
     dict(tag="soup_r4_no_emo", whole=ALL, rounds=4, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="nothing cut: 4 full copies with standard routing, averaged every 2.5B (soup_r4 with EMO: 2.3517). The bound for whole-layer splits at 4 syncs"),
+    # --- 2026-12-24: standard-routing split, never synced, by data per sub-model: 1x 2.3675, 2x 2.3493, 3x 2.3343, 4x 2.3217 (target 2.3234). w3_r4_no_emo at 1x (2.3479) already equals 2x of that. Stack them
+    dict(tag="w3_r4_no_emo_x2", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, more=2, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w3_r4_no_emo with 2x the data per sub-model (5B tokens each, 2x the joint run's data in aggregate)"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
@@ -132,7 +134,7 @@ def steps_for(x):
     whole = ALL if x["whole"] == "all" else x["whole"]; full = whole == ALL
     e = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": f"disjoint,dj_{tag}", "OLMOE3_SAVE_ROOT": f"{DW}/runs", "_MIN_RUNTIME": "2h"}
     if x["nodes"]: assert x["bs"] == 64 and not x["joint_bs"] and x["nodes"] in (1, 2); e.update({"_NODES": x["nodes"], "OLMOE3_ACCUM": 1, "_MIN_RUNTIME": "4h"})
-    bs = x["bs"]; cv = lambda s: s * 64 // bs; assert bs in (16, 64, 256) and (x["more"] == 1 or x["rounds"] == 1)    # steps at batch 64 -> steps at batch bs
+    bs = x["bs"]; cv = lambda s: s * 64 // bs; assert bs in (16, 64, 256)    # steps at batch 64 -> steps at batch bs
     e_sub = {} if bs == 64 else {"OLMOE3_BATCH_SEQS": bs, "_NODES": bs // 16, "_MIN_RUNTIME": "8h"}
     if x["sub_nodes"]: assert bs == 64 and not x["nodes"] and x["sub_nodes"] in (1, 2); e_sub = {"_NODES": x["sub_nodes"], "OLMOE3_RANK_MB": 8 // x["sub_nodes"], "_MIN_RUNTIME": "4h"}
     fmt = lambda d, **kw: {k: v.format(**kw) if isinstance(v, str) else v for k, v in d.items()}
@@ -153,7 +155,7 @@ def steps_for(x):
         Bd = [B0 + round(i * (B1 - B0) / x["rounds"]) for i in range(x["rounds"] + 1)]
         for r, (b0, b1) in enumerate(zip(Bd, Bd[1:])):
             n = [-(-(b1 - b0) // K)] * (K - 1); n.append(b1 - b0 - sum(n)); st = [b0 + sum(n[:g]) for g in range(K)]; last = b1 == B1
-            if x["more"] > 1: n = [x["more"] * (b1 - b0) // K] * K; st = [b0 + g * n[0] for g in range(K)]
+            if x["more"] > 1: n = [x["more"] * (b1 - b0) // K] * K; st = [B0 + x["more"] * (b0 - B0) + g * n[0] for g in range(K)]   # round r reads the stream after everything round r-1 read
             s0 = [cv(s) for s in st]; s1 = [s0[g] + max(1, round(n[g] * 64 / bs)) for g in range(K)]      # each sub-model's first and last step, counted in its own batches
             src = JOINT_CKPT if r == 0 else f"{D_}/merged/step{b0}"; G = f"{D_}/r{r}/groups.json"
             P = f"r{r}/part.json"; assert not x["own"] or full
