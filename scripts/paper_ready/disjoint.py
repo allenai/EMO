@@ -113,6 +113,8 @@ EXPS = [
     dict(tag="grp256_w3_no_emo", joint_bs=256, grp=True, whole="1,2,4,5,7,8,10,11,13,14", env={"OLMOE3_GROUPS_FULLPOOL": 1, "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w3_r4_no_emo's limit of syncing every step: one batch-256 model, 4 rank groups each restricted to its 128 experts in layers 3,6,9,12,15 only, standard routing (full pools) in training"),
     # --- 2026-12-24: w3_r4_no_emo_x2 2.3255, 0.002 from the target with 2x the data
     dict(tag="w3_r4_no_emo_x3", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, more=3, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w3_r4_no_emo with 3x the data per sub-model (7.5B tokens each)"),
+    # --- 2026-12-24: grp256_w3_no_emo 2.3209 beats the target on partitioned data. Does the per-step limit even need whole layers?
+    dict(tag="grp256_no_emo", joint_bs=256, grp=True, env={"OLMOE3_GROUPS_FULLPOOL": 1, "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="all 15 MoE layers cut, synced every step, standard routing inside each group (grp256 with EMO pools: 2.3689)"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
