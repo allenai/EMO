@@ -101,6 +101,9 @@ assert set(LR_MULT) == {"trunk", "experts", "router"}, LR_MULT
 # its documents may only use that group's experts in each layer (router logits of the others are -inf in training; pools are drawn in 16..group size).
 # Shared weights get the gradient of the whole batch, each expert only that of its group's ranks. Eval is the full model.
 GROUPS = env("OLMOE3_GROUPS") or None
+# with OLMOE3_GROUPS: in training every document's pool is the whole group (no EMO pool sampling): the sub-models route like a standard MoE. A layer whose
+# groups all hold every expert (split_tools.py partition --whole) is then an ordinary unrestricted layer.
+GROUPS_FULLPOOL = env("OLMOE3_GROUPS_FULLPOOL", "0") == "1"
 # A partition file of split_tools.py, like OLMOE3_GROUPS, but the group is chosen per DOCUMENT instead of per rank: in the first MoE layer a document takes
 # the group that holds the most of its summed router score (with OLMOE3_EMO_RANDOM_FRAC, that share of documents takes a random group), and in every layer
 # it is routed inside that group only (logits of the other groups -inf, pools drawn in 16..group size). One model trained this way is K sub-models with
@@ -303,6 +306,7 @@ def install_groups() -> None:
     def _pool_sizes(self, segment_ids):
         n = getattr(self, "_group_size", None)
         if n is None or not self.training: return sizes0(self, segment_ids)
+        if GROUPS_FULLPOOL: return torch.full_like(segment_ids, n)   # every document's pool is its whole group: standard top-k routing inside the group
         return torch.randint(self.emo.min_document_expert_pool, n + 1, segment_ids.shape, device=segment_ids.device).gather(1, segment_ids)
 
     EmoRouterV2.get_expert_logits = get_expert_logits; EmoRouterV2._pool_sizes = _pool_sizes

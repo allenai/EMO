@@ -109,6 +109,8 @@ EXPS = [
     # --- 2026-12-24: w2_r8_no_emo 2.3499 = w2_r4_no_emo (2.3508): sync frequency saturated too. The merged models are far better than joint before the anneal (2.37 vs 2.43: averaging already removes noise) and gain less from it. Sub-model LR with whole layers + syncs:
     dict(tag="w3_r4_no_emo_lr9e-4", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, lr="9e-4", env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w3_r4_no_emo with sub-model LR doubled (the batch-256 joint bound was better at 9e-4: averaged copies behave like a bigger batch); anneal from 4.5e-4"),
     dict(tag="w3_r4_no_emo_lr2.25e-4", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, lr="2.25e-4", env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="same with sub-model LR halved (best LR of the plain split); anneal from 4.5e-4"),
+    # --- 2026-12-24: soup_r4_no_emo 2.3399: with NOTHING cut, 4 copies on partitioned data synced 4 times are still 0.0165 short; synced every step they are the batch-256 joint run (2.3222). Is the w3 recipe's per-step limit at the target too?
+    dict(tag="grp256_w3_no_emo", joint_bs=256, grp=True, whole="1,2,4,5,7,8,10,11,13,14", env={"OLMOE3_GROUPS_FULLPOOL": 1, "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w3_r4_no_emo's limit of syncing every step: one batch-256 model, 4 rank groups each restricted to its 128 experts in layers 3,6,9,12,15 only, standard routing (full pools) in training"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
@@ -145,7 +147,7 @@ def steps_for(x):
         q = x["joint_bs"] // 64; s0, s1 = B0 // q, round(B1 / q); G = f"{D_}/groups.json"; sub = f"{D_}/runs/{run('r0_sub0')}"
         assert not (x["grp"] and x["docgrp"]) and (not x["scratch"] or q == 1)
         yield run("cut0"), "tool", " && ".join([f"{TOOLS} partition --k {K} --whole {ALL} --out {G}"] + ([] if x["scratch"] else [f"{TOOLS} slice --src {JOINT_CKPT} --groups {G} --group 0 --step {s0} --batch-seqs {x['joint_bs']} --out {D_}/start"])
-                                                 + ([f"{TOOLS} partition --k {K} --seed 0 --out {D_}/part.json"] if x["grp"] or x["docgrp"] else [])), [f"joint:{B0}"]
+                                                 + ([f"{TOOLS} partition --k {K} --seed 0{' --whole ' + whole if whole and x['grp'] else ''} --out {D_}/part.json"] if x["grp"] or x["docgrp"] else [])), [f"joint:{B0}"]
         yield run("r0_sub0"), "train", {**e, "OLMOE3_LR": x["lr"], "OLMOE3_STEPS": s1, **({"OLMOE3_FIXED_STEPS": f"{B0},{B1}", "_MIN_RUNTIME": "8h"} if x["scratch"] else {"OLMOE3_LOAD_PATH": f"{DW}/start/step{s0}"}), "OLMOE3_BATCH_SEQS": x["joint_bs"], "_NODES": 4 * q,
                                         **({"OLMOE3_GROUPS": f"{DW}/part.json"} if x["grp"] else {}), **({"OLMOE3_DOCGROUPS": f"{DW}/part.json"} if x["docgrp"] else {}), **x["env"]}, [run("cut0")]
         yield run(f"merge{B1}"), "tool", f"{TOOLS} slice --src {sub}/step{s1} --groups {G} --group 0 --step {B1} --out {D_}/merged && rm -rf {D_}/start" + ("" if x["keep"] else f" {sub}"), [run("r0_sub0")]
