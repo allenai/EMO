@@ -29,11 +29,13 @@ Env:
   OLMOE3_WHOLE_LAYERS   comma list of MoE layers that keep all 512 experts in a sub-model (split_tools.py partition --whole); default none
   OLMOE3_LB_WEIGHT, OLMOE3_WEIGHT_DECAY   default 0.01, 0.1
   OLMOE3_NUM_NODES, OLMOE3_NUM_GPUS, OLMOE3_RANK_MB
+  OLMOE3_LOCAL_SGD      "K,H": local SGD, the ranks train as K independent models whose weights and Adam moments are averaged every H steps (see LOCAL_SGD below)
 """
 from __future__ import annotations
 
 import json, logging, math, os, re, sys
 from copy import deepcopy
+from datetime import timedelta
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -114,6 +116,16 @@ DOCGROUPS, DOCGROUPS_EVAL = env("OLMOE3_DOCGROUPS") or None, env("OLMOE3_DOCGROU
 # all other experts are frozen (gradient zeroed before the optimizer step, values put back after it). K such runs on K parts of the data train disjoint
 # sets of experts, each inside the full model; split_tools.py merge --own takes every expert from its owner.
 OWN = env("OLMOE3_OWN") or None
+# "K,H": local SGD over rank groups. Rank r is in group r*K//ranks (as with OLMOE3_GROUPS) and the K groups are K independent models: each averages its
+# gradient, clips it, counts expert load and keeps its Adam state over its own ranks only, on its own K-th of every global batch (the data loader is
+# untouched: a group of 32 ranks x 2 sequences trains at batch 64 inside a batch of 256). Every H steps, on the last step, and before any checkpoint or
+# held-out evaluation, the FP32 weights and both Adam moments are averaged over the K groups (H=1: averaged after every step). With OLMOE3_GROUPS the rows
+# of an expert that only one group routes to are COPIED from that group (weights and moments) instead of averaged: the other groups give them no task
+# gradient but still weight-decay them. Everything else (every layer whose groups hold all experts, every non-expert tensor) is averaged.
+LOCAL_SGD = ints("OLMOE3_LOCAL_SGD")
+assert len(LOCAL_SGD) in (0, 2) and (not LOCAL_SGD or (LOCAL_SGD[0] >= 2 and LOCAL_SGD[1] >= 1)), f"OLMOE3_LOCAL_SGD must be '<groups >= 2>,<steps >= 1>', got {LOCAL_SGD}"
+assert not (LOCAL_SGD and OWN), "OLMOE3_LOCAL_SGD excludes OLMOE3_OWN (frozen rows are restored in the model weights only, the sync works on the optimizer's)"
+PG_TIMEOUT = 3600   # seconds a rank may wait in a collective; the default process group and the local-SGD groups
 LB_WEIGHT, WEIGHT_DECAY = float(env("OLMOE3_LB_WEIGHT", "0.01")), float(env("OLMOE3_WEIGHT_DECAY", "0.1"))
 NODES, GPUS, RANK_MB = int(env("OLMOE3_NUM_NODES", "1")), int(env("OLMOE3_NUM_GPUS", "8")), int(env("OLMOE3_RANK_MB", "8"))
 # OLMOE3_ACCUM=1 allows fewer GPUs than the batch needs: each rank then accumulates gradients over BATCH_SEQS / (ranks x RANK_MB) micro-batches per step.
@@ -164,6 +176,7 @@ class HeldoutCE(Callback):
     def run(self):
         self._measured = self.step
         tm, dev, rank, world = self.trainer.train_module, get_default_device(), get_rank(), get_world_size()
+        if LOCAL_SGD: lsgd_sync(tm, self.step, "before an evaluation")   # the score is that of the averaged model, on every rank
         res = {"step": self.step, "tokens": self.trainer.global_train_tokens_seen, "lr": LR, "decay_steps": DECAY, "final_step": STEPS}
         for name, path in self.paths.items():
             toks = np.load(path)["tokens"][rank::world]; s = torch.zeros(2, dtype=torch.float64, device=dev)
@@ -203,7 +216,11 @@ class CheckSetup(Callback):
                 if isinstance(m, EmoRouterV2):
                     idx = G[re.search(r"blocks\.(\d+)\.", name).group(1)][g]; mask = torch.zeros(m.num_experts, dtype=torch.bool); mask[torch.tensor(idx)] = True
                     m._group_mask = mask.to(get_default_device()); m._group_size = len(idx); n += 1
+                    # Local SGD counts expert load over the group's ranks, not all ranks. An expert of a cut layer gets tokens from its group only, so its
+                    # mean count per rank is k times what it is over all ranks: the weight is divided by k to keep the balancing loss of plain OLMOE3_GROUPS
+                    if LOCAL_SGD and len(idx) < m.num_experts: assert m.lb_loss_weight == LB_WEIGHT, m.lb_loss_weight; m.lb_loss_weight = LB_WEIGHT / k
             assert n == N_LAYERS - 1, f"{n} EMO routers got a group mask"
+            assert not LOCAL_SGD or k == LOCAL_SGD[0], f"OLMOE3_GROUPS has {k} groups, OLMOE3_LOCAL_SGD {LOCAL_SGD[0]}"
             log.info(f"GROUPS: rank {get_rank()}/{get_world_size()} is group {g} of {k}; {n} routers masked to {len(idx)} experts each")
         self.frozen = []
         if OWN:
@@ -215,6 +232,7 @@ class CheckSetup(Callback):
                     idx = keep.nonzero().flatten().to(p.device); self.frozen.append((p, idx, p.detach().view(NUM_EXPERTS, -1)[idx].clone()))
             assert len(self.frozen) == 3 * (N_LAYERS - 1), len(self.frozen)
             log.info(f"OWN: group {g} of {path}: {len(self.frozen)} expert tensors, {len(idx)} of {NUM_EXPERTS} rows frozen in each")
+        if LOCAL_SGD: lsgd_sync(tm, self.step, "at the start, where the groups must already be identical (all three numbers 0)")
         if DOCGROUPS:
             from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
             G = json.loads(Path(DOCGROUPS).read_text())["groups"]; R = {int(re.search(r"blocks\.(\d+)\.", name).group(1)): m for name, m in tm.model.named_modules() if isinstance(m, EmoRouterV2)}
@@ -358,6 +376,118 @@ if DOCGROUPS:
     install_docgroups()
 
 
+# OLMOE3_LOCAL_SGD: this rank's process groups and place in them, the row weights of the expert tensors that are copied from their owners ("rows", set
+# by lsgd_setup), whether an optimizer step ran since the last sync, and the number of syncs so far
+LS = {"dirty": True, "syncs": 0}
+EXPERT_TENSORS = ("routed_experts.w_up_gate", "routed_experts.w_down", "routed_experts_router.weight")
+
+
+def install_local_sgd() -> None:
+    """OLMOE3_LOCAL_SGD. OLMoDDPOptimizer SHARDS its state over the data-parallel mesh: each rank holds and updates 1/ranks of every FP32 weight tensor and
+    of both Adam moments, and after each step the BF16 model weights of all ranks are all-gathered from those slices. Reducing the gradients per group
+    is therefore not enough (the all-gather would hand every rank the same weights again, each slice trained by one group): every group needs a mesh of
+    its own. After the library has built its meshes, the "dp" mesh becomes the group's, and with it the process group of the gradient all-reduce
+    (MultiGroupDistributedDataParallel), of the load-balancing counts (apply_dp takes it from the mesh) and of the optimizer (slices, all-gather, the
+    gradient norm of the clipping and of the skip-step rule). The data loader and the trainer keep the world group through dp_process_group, so the data
+    order and every rank's share of a batch are unchanged; the logged CE and the loss of the skip-step rule stay the mean over all ranks."""
+    from torch.distributed.device_mesh import DeviceMesh
+    from olmo_core.train.train_module.transformer.ddp_train_module import OLMoDDPTrainModule
+    K, H = LOCAL_SGD; build0, step0, save0 = OLMoDDPTrainModule._build_world_mesh, OLMoDDPTrainModule.optim_step, OLMoDDPTrainModule.save_state_dict_direct
+
+    def _build_world_mesh(self, *args, **kwargs):
+        build0(self, *args, **kwargs)
+        W, r = get_world_size(), get_rank(); n = W // K
+        assert W % K == 0, f"OLMOE3_LOCAL_SGD: {W} ranks do not split into {K} groups"
+        assert self.moe_mesh is None and tuple(self.dense_mesh.mesh_dim_names) == ("dp",) and self.dense_mesh.size(0) == W, "local SGD needs plain data parallelism (no EP/PP/CP)"
+        to = timedelta(seconds=PG_TIMEOUT)   # every rank creates every group, in the same order; a rank outside a group gets a placeholder back
+        sub = [dist.new_group(ranks=list(range(g * n, (g + 1) * n)), timeout=to, group_desc=f"lsgd_group{g}") for g in range(K)]   # the K models
+        cross = [dist.new_group(ranks=list(range(c, W, n)), timeout=to, group_desc=f"lsgd_cross{c}") for c in range(n)]           # the K holders of slice c
+        LS.update(world=self.dp_group, sub=sub[r // n], cross=cross[r % n], g=r // n, c=r % n)
+        self.dense_mesh = DeviceMesh.from_group(LS["sub"], self.dense_mesh.device_type, mesh_dim_names=("dp",))
+        self.world_mesh["dense"] = self.dense_mesh; self.dp_group = self.dense_dp_cp_group = LS["sub"]   # dp_group is what the optimizer is built with
+
+    def optim_step(self):
+        step0(self); LS["dirty"] = True; s = self.trainer.global_step
+        if s % H == 0 or s == STEPS: lsgd_sync(self, s, f"every {H} steps")
+
+    def save_state_dict_direct(self, *args, **kwargs):
+        lsgd_sync(self, self.trainer.global_step, "before a checkpoint")   # a checkpoint holds one model: the groups' duplicate slices are deduplicated by the writer
+        return save0(self, *args, **kwargs)
+
+    OLMoDDPTrainModule._build_world_mesh, OLMoDDPTrainModule.optim_step, OLMoDDPTrainModule.save_state_dict_direct = _build_world_mesh, optim_step, save_state_dict_direct
+    OLMoDDPTrainModule.dp_process_group = property(lambda self: LS.get("world", self.dp_group))
+
+
+def lsgd_setup(tm) -> None:
+    """Check that the group really is this rank's whole data-parallel world, and find the expert rows that are copied instead of averaged."""
+    K, H = LOCAL_SGD; optim = tm.optim; n = get_world_size() // K; g, c = LS["g"], LS["c"]; rows = {}; navg = nshard = 0; sub = LS["sub"].group_name
+    G = json.loads(Path(GROUPS).read_text())["groups"] if GROUPS else {}
+    assert optim.should_maintain_fp32_main_param and optim.moe_mesh is None, "expected BF16 weights with FP32 optimizer copies and no expert parallelism"
+    assert optim.dp_mesh.size(0) == n and optim.dp_mesh.get_coordinate()[0] == c and optim._dp_group.group_name == sub, "the optimizer is not on this rank's group"
+    assert all(x.process_group.group_name == sub and x.world_size == n for x in optim._flat_model_sync_groups.values()), "the weight all-gather is not on this rank's group"
+    assert all(b.process_group.group_name == sub for part in tm.model_parts for b in part._grad_buckets), "the gradient all-reduce is not on this rank's group"
+    lb = [m.lb_process_group.group_name == sub for m in tm.model.modules() if getattr(m, "global_load_balancing", False)]
+    assert all(lb), "the load-balancing counts are not on this rank's group"
+    for grp in optim.param_groups:
+        assert grp["pg"] == "dp", grp["pg"]
+        for name, p in grp["named_params"].items():
+            st = [optim.states[f"{name}.{s}"] for s in ("main", "exp_avg", "exp_avg_sq")]; sharded = st[0].placements[0].is_shard(); nshard += sharded
+            assert all(x.placements[0].is_shard() == sharded and x.to_local().dim() == 1 and x.to_local().numel() == (p.numel() // n if sharded else p.numel()) for x in st), name
+            m = re.search(r"blocks\.(\d+)\.", name); L = G.get(m.group(1)) if m and name.endswith(EXPERT_TENSORS) else None
+            if L is None: navg += 1; continue
+            E = 1 + max(max(x) for x in L); own = torch.zeros(len(L), E)
+            for j, idx in enumerate(L): own[j, torch.tensor(idx)] = 1.0
+            assert len(L) == K and p.numel() % E == 0, (name, len(L), E, p.shape)
+            if bool((own.sum(0) == K).all()): navg += 1; continue                       # a whole layer: every group trains every expert
+            assert bool((own.sum(0) == 1).all()), f"{name}: the groups neither partition the experts nor all hold all of them"
+            # slice c of a flat expert-major tensor is rows c*E/n .. (c+1)*E/n; this rank contributes its rows with weight 1 if its group owns them, else 0
+            assert not sharded or E % n == 0, f"{name}: {E} expert rows do not split into {n} slices"
+            rows[name] = (own[g, c * (E // n):(c + 1) * (E // n)] if sharded else own[g]).to(optim.device)
+    assert len(rows) == 3 * sum(len(L[0]) < 1 + max(max(x) for x in L) for L in G.values()), f"{len(rows)} expert tensors are copied from owners"
+    LS["rows"] = rows
+    if get_rank() == 0:
+        log.info(f"LOCAL_SGD: {K} groups of {n} ranks, parameters and Adam moments averaged every {H} steps; {navg} tensors averaged, {len(rows)} expert tensors copied "
+                 f"row-wise from owners; {nshard} of {navg + len(rows)} tensors are sliced over the group's {n} ranks; {len(lb)} routers count load over the group")
+
+
+@torch.no_grad()
+def lsgd_sync(tm, step: int, why: str) -> None:
+    """Make the K groups one model again, if a step ran since the last time: FP32 weights and Adam moments become the mean over the groups (owned expert
+    rows: the owner's), step counters the largest, and each group re-gathers its BF16 model weights. Slice c of group g lives on rank g*n + c, so the K
+    holders of a slice reduce among themselves (LS["cross"]); nothing is gathered on one rank. The first syncs report how far apart the groups were."""
+    if not LS["dirty"]: return
+    if "rows" not in LS: lsgd_setup(tm)
+    K = LOCAL_SGD[0]; optim = tm.optim; S = optim.states; names = [n for g in optim.param_groups for n in g["named_params"]]
+    LS["dirty"] = False; LS["syncs"] += 1; show = LS["syncs"] <= 6; far = torch.zeros(3, device=optim.device); items = []; size = 0
+
+    def flush():   # one all-reduce for many tensors: each rank sends weight x its slice, the sum is the new slice
+        if not items: return
+        buf = torch.cat([t / K if w is None else (t.view(len(w), -1) * w[:, None]).view(-1) for t, w, _ in items]); dist.all_reduce(buf, group=LS["cross"]); o = 0
+        for t, w, is_weight in items:
+            new = buf[o:o + t.numel()]; o += t.numel()
+            if show and is_weight: i = 0 if w is None else 1; far[i] = torch.maximum(far[i], (new - t).abs().max())
+            t.copy_(new)
+        items.clear()
+
+    for name in names:
+        for suffix in ("main", "exp_avg", "exp_avg_sq"):
+            t = S[f"{name}.{suffix}"].to_local(); items.append((t, LS["rows"].get(name), suffix == "main")); size += t.numel()
+            if size >= 1 << 26: flush(); size = 0
+    flush()
+    # a group skips a step when ITS gradient norm is an outlier (the loss of that rule is the mean over all ranks), so the counters can differ by the skips
+    steps = [S[f"{name}.step"].to_local() for name in names]; mine = torch.stack(steps); top = mine.clone(); dist.all_reduce(top, op=dist.ReduceOp.MAX, group=LS["cross"])
+    for t, v in zip(steps, top): t.copy_(v)
+    optim._copy_main_params_to_model_params()   # the group's all-gather of the new slices into every rank's BF16 weights, as after an optimizer step
+    if show:
+        far[2] = (top - mine).abs().max(); dist.all_reduce(far, op=dist.ReduceOp.MAX)
+        if get_rank() == 0:
+            log.info(f"LOCAL_SGD sync {LS['syncs']} at step {step} ({why}): largest change of a weight on any rank: averaged {far[0].item():.3e}, "
+                     f"copied from the owner group {far[1].item():.3e}; largest gap between Adam step counters {far[2].item():g}")
+
+
+if LOCAL_SGD: install_local_sgd()
+
+
 def norm() -> LayerNormConfig: return LayerNormConfig(name=LayerNormType.rms, eps=1e-6, bias=False, dtype=DType.float32)
 
 
@@ -468,6 +598,6 @@ class TrainCheckpointer(CheckpointerCallback):
 if __name__ == "__main__":
     if len(sys.argv) < 4: raise SystemExit(__doc__)
     print(f"[tiny275m] lr={LR:g} steps={STEPS:,} ({STEPS * BATCH:,} tokens) decay_steps={DECAY} load={LOAD_PATH} emo={EMO} random_pools={EMO_RANDOM_FRAC} experts={NUM_EXPERTS} whole_layers={WHOLE_LAYERS} lb={LB_WEIGHT} wd={WEIGHT_DECAY} "
-          f"nodes={NODES} gpus={GPUS} rank_mb={RANK_MB} fixed={FIXED_STEPS}", flush=True)
+          f"nodes={NODES} gpus={GPUS} rank_mb={RANK_MB} fixed={FIXED_STEPS} local_sgd={LOCAL_SGD}", flush=True)
     main(config_builder=partial(build_config, global_batch_size=BATCH, max_sequence_length=SEQ_LEN, num_nodes=NODES, common_config_builder=build_common, data_config_builder=build_data,
-                                model_config_builder=build_model, train_module_config_builder=build_train_module, trainer_config_builder=build_trainer, include_default_evals=False, num_execution_units=1, process_group_timeout_seconds=3600))
+                                model_config_builder=build_model, train_module_config_builder=build_train_module, trainer_config_builder=build_trainer, include_default_evals=False, num_execution_units=1, process_group_timeout_seconds=PG_TIMEOUT))

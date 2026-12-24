@@ -38,6 +38,7 @@ DEF = dict(lr=JOINT_LR,      # sub-model LR
            rounds=1,         # merges between 10B and 20B, the last one included (1 = no sync; 0 = no split phase at all: the 10B model goes straight to the anneal)
            joint_bs=0,       # diagnostic, not a split: ONE full model trains 10B-20B at this batch (256 = the limit of 4 copies synced every step), 16 nodes
            grp=False,        # with joint_bs: the one model trains as K sub-models synced every step (tiny275m.py OLMOE3_GROUPS): shared weights see the whole batch, each expert only its group's quarter
+           lsgd=0,           # with joint_bs and grp: H > 0 = local SGD (tiny275m.py OLMOE3_LOCAL_SGD): the K rank groups are K independent batch-64 models inside the one job, weights and Adam moments averaged (owned experts copied) every H steps
            docgrp=False,     # with joint_bs: the group is chosen per document (tiny275m.py OLMOE3_DOCGROUPS) instead of per rank: per-step-synced sub-models whose data is partitioned by content
            scratch=False,    # with joint_bs=64: the one model trains from step 0 to 20B (changes the first 10B too); its 10B and 20B checkpoints are kept with keep=True
            own=False,        # with whole=ALL: every sub-model is the full model but trains only its own group's experts (OLMOE3_OWN); the merge takes each expert from its owner
@@ -115,6 +116,8 @@ EXPS = [
     dict(tag="w3_r4_no_emo_x3", whole="1,2,4,5,7,8,10,11,13,14", rounds=4, more=3, env={"OLMOE3_EMO": "0", "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="w3_r4_no_emo with 3x the data per sub-model (7.5B tokens each)"),
     # --- 2026-12-24: grp256_w3_no_emo 2.3209 beats the target on partitioned data. Does the per-step limit even need whole layers?
     dict(tag="grp256_no_emo", joint_bs=256, grp=True, env={"OLMOE3_GROUPS_FULLPOOL": 1, "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="all 15 MoE layers cut, synced every step, standard routing inside each group (grp256 with EMO pools: 2.3689)"),
+    # --- 2026-12-24: sync interval between 1 step (2.3209) and 596 steps (2.3499). Local SGD inside one job: 4 groups of 32 ranks, each a batch-64 model on its quarter of every batch
+    dict(tag="lsgd16_w3_no_emo", joint_bs=256, grp=True, lsgd=16, whole="1,2,4,5,7,8,10,11,13,14", env={"OLMOE3_GROUPS_FULLPOOL": 1, "OLMOE3_EMO_RANDOM_FRAC": "0"}, note="the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each"),
     # --- 2026-12-22: the user's list. Cheap ones first (the *_m / probe_* / dec_* ones re-merge base's kept sub-models: one merge + one anneal each)
     dict(tag="probe_joint", rounds=0, start=f"paper_ready/baseline/{SP.JOINT}/step{B1}", dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row"),
     dict(tag="probe_base", src=BASE, dec_env={"OLMOE3_EVAL_STEPS": PROBE}, note="plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?"),
@@ -153,7 +156,7 @@ def steps_for(x):
         yield run("cut0"), "tool", " && ".join([f"{TOOLS} partition --k {K} --whole {ALL} --out {G}"] + ([] if x["scratch"] else [f"{TOOLS} slice --src {JOINT_CKPT} --groups {G} --group 0 --step {s0} --batch-seqs {x['joint_bs']} --out {D_}/start"])
                                                  + ([f"{TOOLS} partition --k {K} --seed 0{' --whole ' + whole if whole and x['grp'] else ''} --out {D_}/part.json"] if x["grp"] or x["docgrp"] else [])), [f"joint:{B0}"]
         yield run("r0_sub0"), "train", {**e, "OLMOE3_LR": x["lr"], "OLMOE3_STEPS": s1, **({"OLMOE3_FIXED_STEPS": f"{B0},{B1}", "_MIN_RUNTIME": "8h"} if x["scratch"] else {"OLMOE3_LOAD_PATH": f"{DW}/start/step{s0}"}), "OLMOE3_BATCH_SEQS": x["joint_bs"], "_NODES": 4 * q,
-                                        **({"OLMOE3_GROUPS": f"{DW}/part.json"} if x["grp"] else {}), **({"OLMOE3_DOCGROUPS": f"{DW}/part.json"} if x["docgrp"] else {}), **x["env"]}, [run("cut0")]
+                                        **({"OLMOE3_GROUPS": f"{DW}/part.json"} if x["grp"] else {}), **({"OLMOE3_LOCAL_SGD": f"{K},{x['lsgd']}"} if x["lsgd"] else {}), **({"OLMOE3_DOCGROUPS": f"{DW}/part.json"} if x["docgrp"] else {}), **x["env"]}, [run("cut0")]
         yield run(f"merge{B1}"), "tool", f"{TOOLS} slice --src {sub}/step{s1} --groups {G} --group 0 --step {B1} --out {D_}/merged && rm -rf {D_}/start" + ("" if x["keep"] else f" {sub}"), [run("r0_sub0")]
     elif x["rounds"] == 0:
         yield run(f"merge{B1}"), "tool", f"{TOOLS} partition --k {K} --whole {ALL} --out {D_}/groups.json && {TOOLS} slice --src {x['start'] or JOINT_CKPT} --groups {D_}/groups.json --group 0 --step {B1} --out {D_}/merged", [f"joint:{B1 if x['start'] else B0}"]
