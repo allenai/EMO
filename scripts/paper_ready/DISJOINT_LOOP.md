@@ -33,6 +33,7 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 
 (newest first; one line per finished experiment, then what it changed in the plan)
 
+- 2026-12-25 `w3_r4_no_emo_x3` (5 layers cut, 4 merges, standard routing, 3x data = 7.5B tokens per sub-model): merged 2.3271 -> annealed **2.3060**, 0.017 below the joint target. Data curve of this recipe: 1x 2.3479, 2x 2.3255, 3x 2.3060; it crosses the target just above 2x (all-cut never-synced needed ~3.9x).
 - 2026-12-24 `lsgd128_w3_no_emo`: merged 2.3532 -> annealed **2.3448**. Interval curve at LR 4.5e-4: 1 -> 2.3209, 16 -> 2.3425, 128 -> 2.3448, 1,024 -> 2.3467, 1,192 (separate jobs) -> 2.3479.
 - 2026-12-24 `lsgd1024_w3_no_emo`: merged 2.3626 -> annealed **2.3467**. (a) Agrees with `w3_r4_no_emo` (separate jobs, merge every 1,192 steps, 2.3479), an end-to-end check of the in-job path. (b) Interval 16 -> 1,024 costs only 0.004 (2.3425 -> 2.3467), while 1 -> 16 costs 0.022: the sync interval is nearly flat, the gap is between one shared Adam step on the averaged gradient and averaging separately taken Adam steps. Points at step size / second moments, not drift; the LR runs test it.
 - 2026-12-24 `w3_r4_no_emo_lr2.25e-4` (sub-model LR halved): merged 2.3572 -> annealed **2.3591** (4.5e-4: 2.3479, 9e-4: 2.3472). Lower LR gives a better-looking merged model and a worse annealed one, the anneal gaining nothing: the under-training pattern again, here produced by LR directly.
