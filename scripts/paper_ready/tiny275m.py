@@ -450,6 +450,10 @@ def lsgd_setup(tm) -> None:
                  f"row-wise from owners; {nshard} of {navg + len(rows)} tensors are sliced over the group's {n} ranks; {len(lb)} routers count load over the group")
 
 
+LSGD_MOM = [float(v) for v in env("OLMOE3_LSGD_MOM", "").split(",") if v]   # "beta,alpha": slow momentum applied to the synced weights (in memory only: a restarted job starts it from zero)
+if LSGD_MOM and (len(LSGD_MOM) != 2 or not LOCAL_SGD): raise SystemExit("OLMOE3_LSGD_MOM is beta,alpha and needs OLMOE3_LOCAL_SGD")
+
+
 @torch.no_grad()
 def lsgd_sync(tm, step: int, why: str) -> None:
     """Make the K groups one model again, if a step ran since the last time: FP32 weights and Adam moments become the mean over the groups (owned expert
@@ -462,16 +466,21 @@ def lsgd_sync(tm, step: int, why: str) -> None:
 
     def flush():   # one all-reduce for many tensors: each rank sends weight x its slice, the sum is the new slice
         if not items: return
-        buf = torch.cat([t / K if w is None else (t.view(len(w), -1) * w[:, None]).view(-1) for t, w, _ in items]); dist.all_reduce(buf, group=LS["cross"]); o = 0
-        for t, w, is_weight in items:
+        buf = torch.cat([t.view(-1) / K if w is None else (t.view(len(w), -1) * w[:, None]).view(-1) for t, w, _, _ in items]); dist.all_reduce(buf, group=LS["cross"]); o = 0
+        for t, w, is_weight, name in items:
             new = buf[o:o + t.numel()]; o += t.numel()
-            if show and is_weight: i = 0 if w is None else 1; far[i] = torch.maximum(far[i], (new - t).abs().max())
-            t.copy_(new)
+            if show and is_weight: i = 0 if w is None else 1; far[i] = torch.maximum(far[i], (new - t.view(-1)).abs().max())
+            if LSGD_MOM and is_weight:   # slow momentum over syncs (SlowMo): u = beta * u + (previous synced weights - new mean); weights = previous - alpha * u
+                slow = LS.setdefault("slow", {})
+                if name not in slow: slow[name] = [new.clone(), torch.zeros_like(new)]   # first sync: nothing to compare with yet
+                else:
+                    prev, u = slow[name]; u.mul_(LSGD_MOM[0]).add_(prev - new); new = prev - LSGD_MOM[1] * u; prev.copy_(new)
+            t.copy_(new.view_as(t))
         items.clear()
 
     for name in names:
         for suffix in ("main", "exp_avg", "exp_avg_sq"):
-            t = S[f"{name}.{suffix}"].to_local(); items.append((t, LS["rows"].get(name), suffix == "main")); size += t.numel()
+            t = S[f"{name}.{suffix}"].to_local(); items.append((t, LS["rows"].get(name), suffix == "main", name)); size += t.numel()
             if size >= 1 << 26: flush(); size = 0
     flush()
     # a group skips a step when ITS gradient norm is an outlier (the loss of that rule is the mean over all ranks), so the counters can differ by the skips
