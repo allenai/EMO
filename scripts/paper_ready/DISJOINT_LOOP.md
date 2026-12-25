@@ -33,6 +33,7 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 
 (newest first; one line per finished experiment, then what it changed in the plan)
 
+- 2026-12-25 `lsgd16_w3_no_emo_lr3.6e-3`: merged 2.4651 -> annealed **2.3444**. Too high; LR curve at interval 16: 4.5e-4 2.3425, 9e-4 2.3308, 1.8e-3 2.3272, 3.6e-3 2.3444. Optimum near 1.8e-3 (4x the joint LR), 0.004 short of the target.
 - 2026-12-25 `lsgd16_w3_no_emo_lr1.8e-3`: merged 2.4156 -> annealed **2.3272**, 0.004 from the target on partitioned data with a sync every 16 steps. LR curve at interval 16: 4.5e-4 2.3425, 9e-4 2.3308, 1.8e-3 2.3272 (still improving, flattening). Queued `lsgd16_w3_no_emo_lr3.6e-3` and `lsgd128_w3_no_emo_lr1.8e-3`.
 - 2026-12-25 `lsgd16_w3_no_emo_lr9e-4`: merged 2.3716 -> annealed **2.3308** (LR 4.5e-4: 2.3425). Doubling the LR recovers 0.012 of the 0.022 gap to per-step sync and the anneal gains 0.041 again: the under-training reading holds, and the saved optimizer state is not broken. 0.007 from the target. But at one merge per 1,192 steps the same LR change did nothing (2.3472 vs 2.3479), so at the higher LR the interval should matter: queued `lsgd128_w3_no_emo_lr9e-4`. `_lr1.8e-3` merged 2.4156, anneal queued.
 - 2026-12-25 `w3_r4_no_emo_x3` (5 layers cut, 4 merges, standard routing, 3x data = 7.5B tokens per sub-model): merged 2.3271 -> annealed **2.3060**, 0.017 below the joint target. Data curve of this recipe: 1x 2.3479, 2x 2.3255, 3x 2.3060; it crosses the target just above 2x (all-cut never-synced needed ~3.9x).
