@@ -33,6 +33,7 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 
 (newest first; one line per finished experiment, then what it changed in the plan)
 
+- 2026-12-26 `lsgd1024m0.75_w3_no_emo_lr4.5e-4`: merged 2.4119 -> annealed **2.3356** (m0.5 at 9e-4: 2.3362). Same plateau; interval 1,024 tops out at ~2.336.
 - 2026-12-26 momentum 0.75: `lsgd128m0.75_..._lr9e-4` merged 2.4652 -> **2.3368**; `lsgd16m0.75_..._lr4.5e-4` merged 2.4908 -> **2.3272**; `lsgd1024m0.75_..._lr9e-4` merged 2.4644 -> **2.3408**. Grid of annealed scores (w3, standard routing, partitioned data; target 2.3234):
   - interval 16: m0 2.3425 / 2.3308 / 2.3272 / 2.3444 at 4.5e-4 / 9e-4 / 1.8e-3 / 3.6e-3; m0.5 2.3298 / **2.3244** / 2.3385; m0.75 2.3272 / 2.3414.
   - interval 128: m0 2.3448 / 2.3371 / 2.3424; m0.5 2.3321 / 2.3293; m0.75 **2.3280** / 2.3368.
