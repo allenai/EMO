@@ -451,6 +451,8 @@ def lsgd_setup(tm) -> None:
 
 
 LSGD_MOM = [float(v) for v in env("OLMOE3_LSGD_MOM", "").split(",") if v]   # "beta,alpha": slow momentum applied to the synced weights (in memory only: a restarted job starts it from zero)
+LSGD_OWNED = float(env("OLMOE3_LSGD_OWNED", "-1"))   # >= 0 (needs OLMOE3_LSGD_MOM): owner-copied expert rows skip the momentum and move by this fraction of the owner's change
+if LSGD_OWNED >= 0 and not LSGD_MOM: raise SystemExit("OLMOE3_LSGD_OWNED needs OLMOE3_LSGD_MOM")
 if LSGD_MOM and (len(LSGD_MOM) != 2 or not LOCAL_SGD): raise SystemExit("OLMOE3_LSGD_MOM is beta,alpha and needs OLMOE3_LOCAL_SGD")
 
 
@@ -473,6 +475,8 @@ def lsgd_sync(tm, step: int, why: str) -> None:
             if LSGD_MOM and is_weight:   # slow momentum over syncs (SlowMo): u = beta * u + (previous synced weights - new mean); weights = previous - alpha * u
                 slow = LS.setdefault("slow", {})
                 if name not in slow: slow[name] = [new.clone(), torch.zeros_like(new)]   # first sync: nothing to compare with yet
+                elif w is not None and LSGD_OWNED >= 0:   # experts trained by one group only: no momentum, the owner's change since the last sync scaled by LSGD_OWNED
+                    prev = slow[name][0]; new = prev + LSGD_OWNED * (new - prev); prev.copy_(new)
                 else:
                     prev, u = slow[name]; u.mul_(LSGD_MOM[0]).add_(prev - new); new = prev - LSGD_MOM[1] * u; prev.copy_(new)
             t.copy_(new.view_as(t))
