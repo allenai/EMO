@@ -79,7 +79,10 @@ def refresh(x):
         log = [j for j in jobs if j["status"].get("started") and str(j.get("execution", {}).get("replicaRank") or j.get("replicaRank") or 0) == "0"] or jobs
         txt = re.sub(r"\x1b\[[0-9;]*m", "", beaker("job", "logs", log[-1]["id"], *(["--since", x["since"]] if x.get("since") else [])) or "")
         stamps = re.findall(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", txt, re.M)
-        for m in re.finditer(r"HELDOUT (\{.*?\})", txt): d = json.loads(m.group(1)); x.setdefault("ce", {})[str(d["step"])] = d
+        for m in re.finditer(r"HELDOUT (\{.*?\})", txt):
+            try: d = json.loads(m.group(1))
+            except json.JSONDecodeError: continue   # a log line cut or interleaved by another rank's output; the result file on weka is the record
+            x.setdefault("ce", {})[str(d["step"])] = d
         x["ckpt"] = sorted({int(s) for s in re.findall(r"Saving checkpoint for step (\d+) to(?:(?!Saving checkpoint).)*?Checkpoint saved", txt, re.S)} | set(x.get("ckpt", [])))
         p = re.findall(r"\[step=(\d+)/\d+", txt); x["step"] = int(p[-1]) if p else x.get("step"); t = re.findall(r"throughput/device/TPS[^=]*=([\d,.]+)", txt)
         # next time, read from 10 minutes before the end of this log (long enough to see a whole checkpoint save)
