@@ -33,6 +33,7 @@ So the plain split is 0.049 to 0.055 behind joint. From the 130B runs: re-partit
 
 (newest first; one line per finished experiment, then what it changed in the plan)
 
+- 2026-12-30 `lsgd16m0.5o0.5_w2_no_emo_lr9e-4` (7 layers cut, sync every 16): merged 2.4386 -> annealed **2.3223** (target 2.3234; 5 cut 2.3163; 15 cut 2.3581): seven of 15 layers cut still matches the batch-64 joint baseline; two more cut layers cost 0.006 at both 16 and 128. Queued 10 layers cut (`w3inv`, only 3,6,9,12,15 whole) to fill the curve, and `grp256_no_emo_lr9e-4` (all cut, per-step) as the all-cut ceiling.
 - 2026-12-29 `lsgd128m0.5o0.5_w2_no_emo_lr9e-4` (7 layers cut): merged 2.4066 -> annealed **2.3290** (5 cut: 2.3232): two more cut layers cost 0.006 at interval 128. `lsgd16m0.5o0.5_w3_lr9e-4` (EMO routing kept, owned fix): merged 2.4662 -> **2.3359** (before the fix 2.3463; standard routing 2.3163): the fix helps EMO routing by 0.010 and standard routing by 0.008, so EMO routing in the groups still costs 0.020. Queued w2 at interval 16.
 - 2026-12-29 `lsgd16m0.5o0.25_w3_no_emo_lr9e-4`: merged 2.4303 -> annealed **2.3174**. Owned-expert scale at interval 16: 1 (no momentum only) 2.3183, 0.5 2.3163, 0.25 2.3174: flat. What mattered was taking the slow momentum off the un-averaged experts; the scale is not a lever.
 - 2026-12-29 `lsgd128m0.75o0.5_w3_no_emo_lr4.5e-4`: merged 2.4033 -> annealed **2.3223** (m0.5 at 9e-4: 2.3232). Same plateau; two settings at interval 128 now sit at the joint target.
