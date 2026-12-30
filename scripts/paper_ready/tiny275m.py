@@ -222,6 +222,9 @@ class CheckSetup(Callback):
             assert n == N_LAYERS - 1, f"{n} EMO routers got a group mask"
             assert not LOCAL_SGD or k == LOCAL_SGD[0], f"OLMOE3_GROUPS has {k} groups, OLMOE3_LOCAL_SGD {LOCAL_SGD[0]}"
             log.info(f"GROUPS: rank {get_rank()}/{get_world_size()} is group {g} of {k}; {n} routers masked to {len(idx)} experts each")
+            if LSGD_REPART and "own" in LS:
+                nm = lsgd_masks(tm); assert nm == len(LS["own"]), nm
+                if get_rank() == 0: log.info(f"LOCAL_SGD: {nm} routers now carry the masks of deal {LS['rot']} instead of the partition file's")
         self.frozen = []
         if OWN:
             path, g = OWN.rsplit(":", 1); G = json.loads(Path(path).read_text())["groups"]
@@ -464,6 +467,19 @@ LSGD_REPART = int(env("OLMOE3_LSGD_REPART", "0"))
 if LSGD_REPART and not (LOCAL_SGD and GROUPS): raise SystemExit("OLMOE3_LSGD_REPART needs OLMOE3_LOCAL_SGD and OLMOE3_GROUPS")
 
 
+def lsgd_masks(tm) -> int:
+    """Give the routers of the cut layers the masks of the deal in force. Also called by CheckSetup.pre_train right after it has set the masks of the
+    partition file (the first sync, before the evaluation at the start, runs earlier than that)."""
+    from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+    own = LS["own"]; nm = 0
+    for name, m in tm.model.named_modules():
+        layer = re.search(r"blocks\.(\d+)\.", name)
+        if isinstance(m, EmoRouterV2) and layer and layer.group(1) in own and hasattr(m, "_group_size"):
+            o = own[layer.group(1)]; assert int(o.sum()) == m._group_size, (name, int(o.sum()), m._group_size); m._group_mask = o.bool().to(m._group_mask.device); nm += 1
+    assert nm in (0, len(own)), f"{nm} routers re-masked, {len(own)} cut layers"
+    return nm
+
+
 @torch.no_grad()
 def lsgd_repartition(tm, step: int) -> None:
     from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
@@ -475,11 +491,7 @@ def lsgd_repartition(tm, step: int) -> None:
         o[torch.randperm(E, generator=gen)[g * (E // K):(g + 1) * (E // K)]] = 1.0; own[layer] = o
     for name, (layer, sharded) in LS.get("cut", {}).items():
         o = own[layer]; E = len(o); LS["rows"][name] = (o[c * (E // n):(c + 1) * (E // n)] if sharded else o).to(dev)
-    for name, m in tm.model.named_modules():
-        layer = re.search(r"blocks\.(\d+)\.", name)
-        if isinstance(m, EmoRouterV2) and layer and layer.group(1) in own:
-            o = own[layer.group(1)]; assert int(o.sum()) == m._group_size, (name, int(o.sum()), m._group_size); m._group_mask = o.bool().to(m._group_mask.device); nm += 1
-    assert nm == len(own), f"{nm} routers re-masked, {len(own)} cut layers"
+    LS["own"] = own; nm = lsgd_masks(tm)
     chk = torch.cat([w for _, w in sorted(LS["rows"].items())]); tot = chk.clone(); dist.all_reduce(tot, group=LS["cross"])
     assert bool((tot == 1).all()), "after the new deal an expert row is not owned by exactly one group"
     if get_rank() == 0 and LS.setdefault("nrot", 0) < 4:
