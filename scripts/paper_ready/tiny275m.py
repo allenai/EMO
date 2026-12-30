@@ -443,6 +443,7 @@ def lsgd_setup(tm) -> None:
             # slice c of a flat expert-major tensor is rows c*E/n .. (c+1)*E/n; this rank contributes its rows with weight 1 if its group owns them, else 0
             assert not sharded or E % n == 0, f"{name}: {E} expert rows do not split into {n} slices"
             rows[name] = (own[g, c * (E // n):(c + 1) * (E // n)] if sharded else own[g]).to(optim.device)
+            assert E % K == 0; LS.setdefault("cut", {})[name] = (m.group(1), sharded); LS.setdefault("cut_layers", {})[m.group(1)] = E
     assert len(rows) == 3 * sum(len(L[0]) < 1 + max(max(x) for x in L) for L in G.values()), f"{len(rows)} expert tensors are copied from owners"
     LS["rows"] = rows
     if get_rank() == 0:
@@ -456,6 +457,36 @@ if LSGD_OWNED >= 0 and not LSGD_MOM: raise SystemExit("OLMOE3_LSGD_OWNED needs O
 if LSGD_MOM and (len(LSGD_MOM) != 2 or not LOCAL_SGD): raise SystemExit("OLMOE3_LSGD_MOM is beta,alpha and needs OLMOE3_LOCAL_SGD")
 
 
+# R > 0: every R x H steps (at a sync, when the K groups hold the same weights and Adam moments) the experts of every cut layer are dealt anew at random
+# to the K groups, so no fixed set of experts trains together for long and the merged model is not K redundant sub-models. The deal is a function of
+# the step alone (a restarted job gets the same one); the partition file then only says WHICH layers are cut.
+LSGD_REPART = int(env("OLMOE3_LSGD_REPART", "0"))
+if LSGD_REPART and not (LOCAL_SGD and GROUPS): raise SystemExit("OLMOE3_LSGD_REPART needs OLMOE3_LOCAL_SGD and OLMOE3_GROUPS")
+
+
+@torch.no_grad()
+def lsgd_repartition(tm, step: int) -> None:
+    from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+    K, H = LOCAL_SGD; rot = step // (H * LSGD_REPART)
+    if LS.get("rot") == rot: return
+    LS["rot"] = rot; n = get_world_size() // K; g, c = LS["g"], LS["c"]; dev = tm.optim.device; own = {}; nm = 0
+    for layer, E in sorted(LS.get("cut_layers", {}).items()):
+        gen = torch.Generator().manual_seed(1_000_003 * rot + 97 * int(layer) + 12345); o = torch.zeros(E)
+        o[torch.randperm(E, generator=gen)[g * (E // K):(g + 1) * (E // K)]] = 1.0; own[layer] = o
+    for name, (layer, sharded) in LS.get("cut", {}).items():
+        o = own[layer]; E = len(o); LS["rows"][name] = (o[c * (E // n):(c + 1) * (E // n)] if sharded else o).to(dev)
+    for name, m in tm.model.named_modules():
+        layer = re.search(r"blocks\.(\d+)\.", name)
+        if isinstance(m, EmoRouterV2) and layer and layer.group(1) in own:
+            o = own[layer.group(1)]; assert int(o.sum()) == m._group_size, (name, int(o.sum()), m._group_size); m._group_mask = o.bool().to(m._group_mask.device); nm += 1
+    assert nm == len(own), f"{nm} routers re-masked, {len(own)} cut layers"
+    chk = torch.cat([w for _, w in sorted(LS["rows"].items())]); tot = chk.clone(); dist.all_reduce(tot, group=LS["cross"])
+    assert bool((tot == 1).all()), "after the new deal an expert row is not owned by exactly one group"
+    if get_rank() == 0 and LS.setdefault("nrot", 0) < 4:
+        LS["nrot"] += 1; log.info(f"LOCAL_SGD new deal {rot} at step {step}: {len(own)} cut layers, {nm} routers re-masked, {len(own) * 3} expert tensors; group 0 owns "
+                                  f"{sorted(own[min(own, key=int)].nonzero().flatten().tolist())[:6]}... in block {min(own, key=int)}")
+
+
 @torch.no_grad()
 def lsgd_sync(tm, step: int, why: str) -> None:
     """Make the K groups one model again, if a step ran since the last time: FP32 weights and Adam moments become the mean over the groups (owned expert
@@ -463,6 +494,7 @@ def lsgd_sync(tm, step: int, why: str) -> None:
     holders of a slice reduce among themselves (LS["cross"]); nothing is gathered on one rank. The first syncs report how far apart the groups were."""
     if not LS["dirty"]: return
     if "rows" not in LS: lsgd_setup(tm)
+    if LSGD_REPART and "rot" not in LS: lsgd_repartition(tm, step)   # the deal in force at this step, before the first sync copies rows from owners
     K = LOCAL_SGD[0]; optim = tm.optim; S = optim.states; names = [n for g in optim.param_groups for n in g["named_params"]]
     LS["dirty"] = False; LS["syncs"] += 1; show = LS["syncs"] <= 6; far = torch.zeros(3, device=optim.device); items = []; size = 0
 
@@ -491,6 +523,7 @@ def lsgd_sync(tm, step: int, why: str) -> None:
     steps = [S[f"{name}.step"].to_local() for name in names]; mine = torch.stack(steps); top = mine.clone(); dist.all_reduce(top, op=dist.ReduceOp.MAX, group=LS["cross"])
     for t, v in zip(steps, top): t.copy_(v)
     optim._copy_main_params_to_model_params()   # the group's all-gather of the new slices into every rank's BF16 weights, as after an optimizer step
+    if LSGD_REPART: lsgd_repartition(tm, step)
     if show:
         far[2] = (top - mine).abs().max(); dist.all_reduce(far, op=dist.ReduceOp.MAX)
         if get_rank() == 0:
