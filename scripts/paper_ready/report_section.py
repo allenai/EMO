@@ -230,7 +230,7 @@ def loop_card(card, table, line_chart):
     kind = lambda x: K["ref"] if x["tag"].startswith(("joint_", "probe_joint")) or x["tag"] == "noop" or x.get("docgrp") or (x.get("grp") and not x.get("lsgd")) else K["more"] if (x.get("more") or 1) > 1 else K["split"]
     pts = sorted(({"t": dt.datetime.fromisoformat(x["t"].replace("Z", "+00:00")), "v": v(x["end"]), "kind": kind(x), "name": x["tag"], "tip": x["note"]} for x in P["exps"] if x["end"] and x.get("t")), key=lambda p: p["t"])
     names = {"m_s2_lr2.25e-4": "plain split with a scaled merge", "soup": "average every weight at the merge", "soup_r4": "merge 4 times instead of once", "w2_r4_no_emo": "8 of 15 layers shared; standard routing in the groups",
-             "w3_r4_no_emo": "10 of 15 layers shared", "lsgd16_w3_no_emo": "sync every 16 steps", "lsgd16_w3_no_emo_lr9e-4": "LR 9e-4 in the groups", "lsgd16_w3_no_emo_lr1.8e-3": "LR 1.8e-3",
+             "w3_r4_no_emo": "10 of 15 layers shared", "soup_r4_no_emo": "all layers split again, every weight averaged at 4 merges, standard routing", "lsgd16_w3_no_emo": "sync every 16 steps", "lsgd16_w3_no_emo_lr9e-4": "LR 9e-4 in the groups", "lsgd16_w3_no_emo_lr1.8e-3": "LR 1.8e-3",
              "lsgd16m0.5_w3_no_emo_lr9e-4": "slow momentum across the syncs", L.format("w3_"): "no momentum on the private experts"}
     marks = {}; bestv = 9
     for i, p in enumerate(pts):
