@@ -127,6 +127,7 @@ def section(card, table, line_chart, chart_css=""):
             body += table(["length", "tuning set: CE at the best LR", "fit", "reporting set: CE at the best LR", "fit"], rows)
         out.append(card("results", "3. The 130B baseline", body))
     out.append(split_card(card, table, line_chart, B))
+    out.append(loop_card(card, table, line_chart))
     return "".join(out)
 
 
@@ -240,6 +241,63 @@ def split_card(card, table, line_chart, B):
         rows.append(["standard MoE, joint"] + [g4(v(std.get(m))) for m in show] + ["", g4(v(std.get(P["end"]))), "", f4(std.get(P["end"]), "report")])
         body += table(["run"] + [f"{tok(m):.0f}B, before decay" for m in show] + [f"130B, decay from {lr}", f"130B, decay from {JL}", "best minus joint EMO", "130B best, reporting set"], rows)
     return card("results", "4. Split training of mixed-pool EMO (in progress)" if not all(V["merged_decay"] and V["split_decay"] for V in P["variants"].values()) or str(P["end"]) not in P["joint"] else "4. Split training of mixed-pool EMO", body)
+
+
+def loop_card(card, table, line_chart):
+    """Section 5: the disjoint-training research loop (results/disjoint.json, from `disjoint.py --export`; the log is DISJOINT_LOOP.md)."""
+    f = RESULTS.parent / "disjoint.json"
+    if not f.exists(): return ""
+    P = json.loads(f.read_text()); X = {x["tag"]: x for x in P["exps"]}; J = P["joint"]; v = lambda d: d["val"] if d else None; f4 = lambda x: "&ndash;" if x is None else f"{x:.4f}"
+    d4 = lambda x: "&ndash;" if x is None else f"{x - J['end']['val']:+.4f}"; pre = lambda t: v(X.get(t, {}).get("pre")); end = lambda t: v(X.get(t, {}).get("end"))
+    row = lambda label, t: [label, f4(pre(t)), f4(end(t)), d4(end(t))]; L = "lsgd16m0.5o0.5_{}no_emo_lr9e-4"; done = sum(1 for x in P["exps"] if x["end"])
+    body = ("<p><b>Question:</b> is there a way to train the model as 4 sub-models between 10B and 20B tokens, on partitioned data, such that the merged model after its anneal is as good as the "
+            "jointly trained one?</p><p><b>Setting.</b> Mixed-pool EMO 512e (20% random pools), joint to 10B tokens. From 10B to 20B the model is 4 groups, each seeing its own quarter of every batch "
+            "(so the four together use the data of one joint run). At 20B the groups are merged and the merged model is annealed to 22.2B (LR 4.5e-4 to 0) as plain EMO. "
+            "The only score that counts is the tuning-set CE of the annealed merged model. Two references: the joint model at batch 64 (the target), and the joint model at batch 256 with its better LR 9e-4, "
+            f"which is the fairer bound for runs whose four groups together form a 256-sequence batch. {done} experiments have finished; the log with every decision is "
+            "<code>scripts/paper_ready/DISJOINT_LOOP.md</code>.</p>")
+    body += ("<p><b>Where it stands.</b> Disjoint training reaches the joint baseline when about half of the experts stay shared. The recipe that does it: the 4 groups are separate models inside one job "
+             "and are synchronised every 16 optimizer steps (weights and Adam moments averaged; an expert owned by one group is copied from its owner), with a slow momentum of 0.5 over the syncs for the averaged weights, "
+             "LR 9e-4, and standard top-k routing inside each group instead of EMO pools. What remains open: with all experts owned (every layer cut 4 ways) the merged model is 0.035 behind, and "
+             "keeping EMO routing inside the groups costs 0.020.</p>")
+    body += "<p><b>How much of the model can be private to a group?</b> Same recipe, sync every 16 steps; only the share of experts owned by a single group changes, and how they are laid out.</p>"
+    lay = [("5 of 15 MoE layers cut 4 ways", 33.3, L.format("w3_"), 0), ("7 of 15 layers cut", 46.7, L.format("w2_"), 0), ("every layer: 256 experts shared, 64 owned per group", 50.0, L.format("sh256_"), 1),
+           ("10 of 15 layers cut", 66.7, L.format("w3inv_"), 0), ("every layer: 128 shared, 96 owned per group", 75.0, L.format("sh128_"), 1), ("all 15 layers cut", 100.0, L.format(""), 0)]
+    body += table(["experts owned by one group", "layout", "merged, 20B", "annealed, 22.2B", "minus joint"], [[f"{x:.0f}%", lab, f4(pre(t)), f4(end(t)), d4(end(t))] for lab, x, t, _ in lay]
+                  + [["0%", "joint, batch 64 (target)", f4(v(J["pre"])), f4(v(J["end"])), ""], ["0%", "joint, batch 256, LR 9e-4 (bound)"] + row("", "joint_bs256_lr9e-4")[1:]])
+    xs = [x for _, x, _, _ in lay]
+    body += line_chart(xs, [{"name": "disjoint, sync every 16 steps", "y": [end(t) for _, _, t, _ in lay], "color": "#257de0"},
+                            {"name": "joint, batch 64", "y": [v(J["end"])] * len(xs), "const": True, "dashed": True, "color": "#667085"},
+                            {"name": "joint, batch 256", "y": [end("joint_bs256_lr9e-4")] * len(xs), "const": True, "dashed": True, "color": "#98a2b3"}],
+                       title="Annealed CE against the share of experts owned by one group", y_label="tuning CE after the anneal", x_label="experts owned by one group", yfmt="{:.3f}")
+    body += ("<p>The cost follows the share of owned experts, not where they sit: 256 shared plus 64 owned in every layer scores the same as cutting 7 whole layers. "
+             "Dealing the owned experts out again at random during training does not help (below), so the cost is not that the four groups become four redundant models.</p>")
+    body += "<p><b>How often must the groups synchronise?</b> 5 of 15 layers cut, standard routing, best LR and momentum found for each interval.</p>"
+    body += table(["sync every", "setting", "merged, 20B", "annealed, 22.2B", "minus joint"], [
+        ["1 step", "one batch-256 model with group masks, LR 9e-4"] + row("", "grp256_w3_no_emo_lr9e-4")[1:], ["16 steps", "LR 9e-4, momentum 0.5"] + row("", L.format("w3_"))[1:],
+        ["128 steps", "LR 9e-4, momentum 0.5"] + row("", "lsgd128m0.5o0.5_w3_no_emo_lr9e-4")[1:], ["1,024 steps", "LR 9e-4, momentum 0.5"] + row("", "lsgd1024m0.5o0.5_w3_no_emo_lr9e-4")[1:],
+        ["never (merge at 20B only)", "separate jobs, LR 4.5e-4"] + row("", "w3_r4_no_emo")[1:]])
+    body += "<p><b>What each ingredient is worth</b> (annealed CE; lower is better).</p>"
+    body += table(["comparison", "without", "with", "run names"], [
+        ["plain split: all layers cut, EMO routing, never synced", "", f4(end("base")), "base"],
+        ["standard routing instead of EMO pools in the sub-models (all cut, never synced)", f4(end("base")), f4(end("no_emo")), "base, no_emo"],
+        ["5 of 15 layers cut instead of all (standard routing, merged 4 times)", f4(end("r4_no_emo")), f4(end("w3_r4_no_emo")), "r4_no_emo, w3_r4_no_emo"],
+        ["sync every 16 steps instead of 4 merges (LR 4.5e-4)", f4(end("w3_r4_no_emo")), f4(end("lsgd16_w3_no_emo")), "w3_r4_no_emo, lsgd16_w3_no_emo"],
+        ["LR 9e-4 instead of 4.5e-4 (sync every 16)", f4(end("lsgd16_w3_no_emo")), f4(end("lsgd16_w3_no_emo_lr9e-4")), "lsgd16_w3_no_emo(_lr9e-4)"],
+        ["slow momentum 0.5 over the syncs", f4(end("lsgd16_w3_no_emo_lr9e-4")), f4(end("lsgd16m0.5_w3_no_emo_lr9e-4")), "lsgd16m0.5_w3_no_emo_lr9e-4"],
+        ["no momentum on the experts owned by one group", f4(end("lsgd16m0.5_w3_no_emo_lr9e-4")), f4(end(L.format("w3_"))), L.format("w3_")],
+        ["EMO routing kept inside the groups (same recipe)", f4(end(L.format("w3_"))), f4(end("lsgd16m0.5o0.5_w3_lr9e-4")), "lsgd16m0.5o0.5_w3_lr9e-4"],
+        ["all cut: owned experts dealt out again at random every 16 / 1,024 steps", f4(end(L.format(""))), f"{f4(end('lsgd16m0.5o0.5r1_no_emo_lr9e-4'))} / {f4(end('lsgd16m0.5o0.5r64_no_emo_lr9e-4'))}", "lsgd16m0.5o0.5r1_no_emo_lr9e-4, ...r64..."],
+        ["all cut, synced every step, LR 9e-4 (the ceiling for all layers cut)", "", f4(end("grp256_no_emo_lr9e-4")), "grp256_no_emo_lr9e-4"],
+        ["more data: each sub-model sees 2x / 3x its share (5 cut, 4 merges, LR 4.5e-4)", f4(end("w3_r4_no_emo")), f"{f4(end('w3_r4_no_emo_x2'))} / {f4(end('w3_r4_no_emo_x3'))}", "w3_r4_no_emo_x2, _x3"]])
+    body += ("<p>Also tried without success: freezing the trunk or the experts in the sub-models, a fresh optimizer or a new warm-up after the split, smaller or larger sub-model batches, "
+             "scaling the merged update, letting each document choose its group, and building the model as 4 document-level groups from step 0. "
+             "A measurement on the joint 10B model shows why content-based groups cannot help here: with documents and experts grouped to fit each other as well as possible, only 31% of a document's router probability "
+             "lies inside its group (a random cut gives 25%).</p>")
+    rows = sorted((x for x in P["exps"] if x["end"]), key=lambda x: x["end"]["val"])
+    body += ("<details><summary>All " + str(len(rows)) + " finished experiments, best first</summary>" + table(["run", "merged, 20B", "annealed, 22.2B", "minus joint", "reporting set", "what"],
+             [[x["tag"], f4(v(x["pre"])), f4(v(x["end"])), d4(v(x["end"])), f"{x['end']['report']:.4f}", x["note"]] for x in rows]) + "</details>")
+    return card("results", "5. Disjoint-training research loop (in progress)", body)
 
 
 if __name__ == "__main__":
