@@ -80,7 +80,7 @@ def hbar(rows, ref, ref_label, title, x_label, W=760, label_w=330):
     return "".join(o)
 
 
-def timeline(pts, refs, marks, title, W=1120, H=430, ylo=2.30, yhi=2.40):
+def timeline(pts, refs, marks, title, W=1120, H=430, ylo=2.30, yhi=2.40, letters=None):
     """One dot per finished experiment: x = when it finished, y = annealed CE (clipped at yhi). pts: dicts(t=datetime, v, kind, tip); kinds: (key, legend, colour);
     refs: (value, label) horizontal lines; marks: {index in pts: number} for the runs that set a new best."""
     import datetime as dt
@@ -98,14 +98,15 @@ def timeline(pts, refs, marks, title, W=1120, H=430, ylo=2.30, yhi=2.40):
             if best is not None: path.append(f"L{X(p['t']):.1f},{Y(best):.1f}")
             best = p["v"]; path.append(("L" if path else "M") + f"{X(p['t']):.1f},{Y(best):.1f}")
     if path: o.append(f'<path d="{"".join(path)}L{x0 + pw - 8:.1f},{Y(best):.1f}" fill="none" stroke="#257de0" stroke-width="2"/>')
-    for i, p in sorted(enumerate(pts), key=lambda ip: ip[0] in marks):
+    for i, p in sorted(enumerate(pts), key=lambda ip: (ip[0] in marks) + (ip[0] in (letters or {}))):
         col = p["kind"][2]; cx, cy = X(p["t"]), Y(p["v"]); tip = esc(f"<b>{p['v']:.4f}</b> {p['name']}<br>{p['tip']}")
         if p["v"] > yhi: o.append(f'<path d="M{cx - 5:.1f},{cy + 8:.1f}L{cx:.1f},{cy:.1f}L{cx + 5:.1f},{cy + 8:.1f}Z" fill="#fff" stroke="{col}" stroke-width="1.5" data-tip="{tip}"/>')
+        elif letters and i in letters: o.append(f'<g data-tip="{tip}"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="8" fill="#667085" stroke="#fff" stroke-width="2"/><text x="{cx:.1f}" y="{cy + 3.5:.1f}" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">{letters[i]}</text></g>')
         elif i in marks: o.append(f'<g data-tip="{tip}"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="9" fill="{col}" stroke="#fff" stroke-width="2"/><text x="{cx:.1f}" y="{cy + 3.5:.1f}" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">{marks[i]}</text></g>')
         else: o.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4.5" fill="{col}" fill-opacity=".55" stroke="#fff" stroke-width="1" data-tip="{tip}"/>')
     lx = x0
     for _, lab, col in dict.fromkeys(p["kind"] for p in pts): o.append(f'<circle cx="{lx + 5}" cy="{H - 30}" r="5" fill="{col}"/><text x="{lx + 15}" y="{H - 26}" font-size="12" fill="{INK}">{esc(lab)}</text>'); lx += 30 + 6.4 * len(lab)
-    o.append(f'<line x1="{lx}" y1="{H - 30}" x2="{lx + 22}" y2="{H - 30}" stroke="#257de0" stroke-width="2"/><text x="{lx + 28}" y="{H - 26}" font-size="12" fill="{INK}">best so far (numbered: see table)</text>')
+    o.append(f'<line x1="{lx}" y1="{H - 30}" x2="{lx + 22}" y2="{H - 30}" stroke="#257de0" stroke-width="2"/><text x="{lx + 28}" y="{H - 26}" font-size="12" fill="{INK}">best so far (numbers and letters: see table)</text>')
     o.append(f'<text x="{x0 + pw / 2}" y="{H - 6}" font-size="11" text-anchor="middle" fill="{MUTED}">when the experiment finished (2026); hover a dot for the run</text>'
              f'<text transform="translate(12 {y0 + ph / 2}) rotate(-90)" font-size="11" text-anchor="middle" fill="{MUTED}">held-out CE after the anneal (lower is better)</text></svg></div>')
     return "".join(o)
@@ -242,22 +243,28 @@ def loop_card(card, table, line_chart):
     for i, p in enumerate(pts):
         if p["kind"][0] == "split" and p["v"] < bestv: bestv = p["v"]; marks[i] = len(marks) + 1
     if pts:
-        body += timeline(pts, [(jv, "joint baseline"), (b256, "joint, LR 9e-4, batch 256")], marks, f"All {len(pts)} experiments in the order they finished: CE AFTER the anneal (held-out tuning set)")
+        ctl = [("soup", "A", ("0%: nothing cut, 4 full copies", "EMO pools", "never (one merge at 20B)", "4.5e-4", "")), ("soup_r4", "B", ("0%: nothing cut, 4 full copies", "EMO pools", "every 2.5B tokens (4 merges)", "4.5e-4", "")),
+               ("soup_r4_no_emo", "C", ("0%: nothing cut, 4 full copies", "standard top-k", "every 2.5B tokens (4 merges)", "4.5e-4", "")),
+               ("joint_bs256", "D", ("0%: nothing cut", "EMO pools", "every step (= joint training at batch 256)", "4.5e-4", "")), ("joint_bs256_lr9e-4", "E", ("0%: nothing cut", "EMO pools", "every step (= joint training at batch 256)", "9e-4", ""))]
+        letters = {i: l for i, p in enumerate(pts) for t, l, _ in ctl if p["name"] == t}
+        body += timeline(pts, [(jv, "joint baseline"), (b256, "joint, LR 9e-4, batch 256")], marks, f"All {len(pts)} experiments in the order they finished: CE AFTER the anneal (held-out tuning set)", letters=letters)
         body += "<p style='font-size:12px;color:#666'>Triangles at the top are runs above 2.40. Orange runs give each group more data than its quarter, so they are not counted as a best.</p>"
         rows = []; prev = None
         for i, k in marks.items():
             c = cfg.get(pts[i]["name"]); cells = [pts[i]["name"]] if c is None else [x or "&ndash;" if prev is None or x == prev[j] else f"<b style='background:#dbeafe;padding:1px 4px;border-radius:3px'>{x or 'none (dropped)'}</b>" for j, x in enumerate(c)]
             rows.append([str(k), f"{pts[i]['v']:.4f}"] + cells); prev = c or prev
         body += ("<p><b>The numbered runs: the full recipe of each new best.</b> A highlighted cell is what changed from the best before it; a change is carried forward only if the later rows still show it. "
-                 "In the 10B to 20B phase each group takes 4,769 steps, so a sync every 16 steps is about 300 syncs.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows))
+                 "In the 10B to 20B phase each group takes 4,769 steps, so a sync every 16 steps is about 300 syncs. <b>A to E are controls with nothing cut</b> (grey letters in the chart): they show what training apart costs before any expert is made private.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows + [[l, f"{end(t):.4f}"] + [x or "&ndash;" for x in c] for t, l, c in ctl if end(t) is not None] + [["joint", f"{jv:.4f}", "joint baseline, batch 64", "EMO pools", "&ndash;", "4.5e-4", "&ndash;"]]))
     # how much can be private
     lay = [(33.3, L.format("w3_")), (46.7, L.format("w2_")), (50.0, L.format("sh256_")), (66.7, L.format("w3inv_")), (75.0, L.format("sh128_")), (100.0, L.format(""))]; lay = [r for r in lay if end(r[1]) is not None]; xs = [x for x, _ in lay]
     body += line_chart(xs, [{"name": "disjoint, sync every 16 steps", "y": [end(t) for _, t in lay], "color": blue}, {"name": "joint baseline", "y": [jv] * len(xs), "const": True, "dashed": True, "color": "#667085"},
                             {"name": "joint, LR 9e-4, batch 256", "y": [b256] * len(xs), "const": True, "dashed": True, "color": "#98a2b3"}],
-                       title="AFTER the anneal: CE against the share of experts private to one group", y_label="held-out CE", x_label="experts private to one group", yfmt="{:.2f}", xlabels=["" if abs(x - 50) < 1 else f"{x:.0f}%" for x in xs], W=520, H=320)
+                       title="Recipe of #12, only the private share changed (33% is #12): CE AFTER the anneal", y_label="held-out CE", x_label="experts private to one group", yfmt="{:.2f}", xlabels=["" if abs(x - 50) < 1 else f"{x:.0f}%" for x in xs], W=520, H=320)
     sy = [("1", "grp256_w3_no_emo_lr9e-4"), ("16", L.format("w3_")), ("128", "lsgd128m0.5o0.5_w3_no_emo_lr9e-4"), ("1,024", "lsgd1024m0.5o0.5_w3_no_emo_lr9e-4"), ("never", "w3_r4_no_emo")]
     body += line_chart(list(range(len(sy))), [{"name": "disjoint, 10 of 15 layers shared", "y": [end(t) for _, t in sy], "color": blue}, {"name": "joint baseline", "y": [jv] * len(sy), "const": True, "dashed": True, "color": "#667085"}],
-                       title="AFTER the anneal: CE against the sync interval", y_label="held-out CE", x_label="steps between syncs", yfmt="{:.2f}", xlabels=[a for a, _ in sy], W=520, H=320)
+                       title="Recipe of #12, only the sync interval changed (16 is #12): CE AFTER the anneal", y_label="held-out CE", x_label="steps between syncs", yfmt="{:.2f}", xlabels=[a for a, _ in sy], W=520, H=320)
+    body += ("<p style='font-size:12px;color:#666'>Both charts: held-out tuning set. In the sync chart, 16, 128 and 1,024 are #12's recipe; 1 step is a single batch-256 model with the same private experts (LR 9e-4, no momentum needed); "
+             "never is #6 (4 merges, LR 4.5e-4, no momentum).</p>")
     body += ("<p><b>Did not help:</b> a fresh optimizer or a new warm-up after the split, other sub-model batch sizes, freezing the trunk or the experts, scaling the merged update, keeping EMO routing inside the groups (0.020 worse), "
              "letting documents choose their group, building the model as 4 groups from step 0, and re-dealing the private experts during training.</p>")
     return card("results", "5. Disjoint-training research loop", body)
