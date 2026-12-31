@@ -57,37 +57,43 @@ def analyse(R, split="val"):
 def section(card, table, line_chart, chart_css=""):
     if not RESULTS.exists(): return card("info", "Paper-ready experiments", "<p>No results yet.</p>")
     R = json.loads(RESULTS.read_text()); A = analyse(R); f4 = lambda v: "&ndash;" if v is None else f"{v:.4f}"; lr = lambda v: f"{v:.2e}".replace("e-0", "e-")
+    toc = []
+    def sec(i, short, html):   # an anchor for the table of contents
+        toc.append((i, short)); return f'<div id="pr-{i}" style="scroll-margin-top:56px">{html}</div>'
     out = [card("info", "What this tab is", "<p>Experiments on a baseline rebuilt to be trusted: the scaling ladder's current 275M MoE, with the known bugs of the earlier runs fixed and its "
         "learning rate tuned for models that are <b>decayed</b> at the end of training. Nothing in the Report tab uses this model, and numbers are not comparable across the two tabs.</p>")]
-    out.append(card("info", "The baseline", table(["", "earlier experiments (Report tab)", "paper-ready"], [
+    out.append(sec(0, "The baseline", card("info", "The baseline", table(["", "earlier experiments (Report tab)", "paper-ready"], [
         ["architecture", "August ladder 275M: 10 layers, d_model 640, full attention at layers 4 and 9, KDA elsewhere", "current ladder 275M: 16 layers, d_model 544, full attention at layers 7 and 15, KDA elsewhere"],
         ["experts", "512, top-16, 1 shared", "512, top-16, 1 shared"], ["parameters", "same active budget (about 275M)", "280.0M active, 3.58B total"],
         ["token embeddings", "weight-decayed by mistake", "no weight decay"], ["KDA decay parameters", "rounded to bf16", "FP32"],
         ["load balancing", "per sequence (standard MoE)", "global: 524,288 tokens over all GPUs"], ["end of training", "constant LR, scored undecayed", "last 10% of training decays linearly to 0"],
-        ["data, batch, optimizer", "Dolma 3.5 14T, 64 &times; 8,192 tokens, AdamW", "the same, in the same order"]])))
+        ["data, batch, optimizer", "Dolma 3.5 14T, 64 &times; 8,192 tokens, AdamW", "the same, in the same order"]]))))
     n = sum(1 for h in R["horizons"] for l in R["lrs"] if R["decay"][h].get(l, {}).get("end")); tot = sum(len(d) for d in R["decay"].values())
-    body = ("<p><b>Question:</b> which constant LR gives the best model after its decay, how does that LR move with training length, and is the trend clean enough to read off the LR of a 130B run "
-            "without sweeping at 130B?</p><p>Standard MoE 512e. One constant-LR trunk per LR; from each, a 10% linear decay to 0 ending at 4B, 8B, 16B and 32B tokens (4.8e-3: 4B and 8B only). Every length is a complete run of its own: "
-            "the decay is the last 10% of that length. Scored by mean CE on a tuning set of 6,808 held-out 8,192-token instances; a disjoint reporting set of 7,993 is kept for reporting. Every model scores about 0.05 lower on the reporting set because the two sets have a different source mix (reporting: 4,000 web, 1,500 pdf, 1,200 code, 800 math, 493 other; tuning: 4,000 web, 1,500 pdf, 1,200 code, 108 math, no other), so compare models within one set, never across the two.</p>")
+    body = ("<p><b>Goal:</b> with the architecture and the batch size fixed, find the best LR at several training lengths and extrapolate it to 130B.</p>"
+            "<p><b>Setup:</b> standard MoE 512e, 5 LRs &times; 4 lengths (4B to 32B tokens; 4.8e-3 only at 4B and 8B). Every run holds its LR constant and decays it linearly to 0 over its last 10%. "
+            "All scores are CE on held-out data: the <b>tuning set</b> decides, the <b>reporting set</b> is a second held-out set with a different source mix (scores about 0.05 lower, so compare within one set only).</p>")
     if n < tot: body += f"<p><b>In progress: {n} of {tot} decayed runs are finished.</b></p>"
-    for p in R.get("takes", []): body += f"<p>{p}</p>"
+    if "slope" in A:
+        body += ("<ul><li><b>The best LR falls with training length:</b> " + ", ".join(f"{lr(v['best'][0])} at {h}B" for h, v in A["len"].items()) + ".</li>"
+                 f"<li><b>LR for 130B: 4.5e-4.</b> The extrapolation gives 3.5e-4 to 5.3e-4 depending on which lengths and which fit are used; anywhere in that range costs under 0.002 CE.</li>"
+                 "<li><b>The LR must be judged after the decay:</b> before it, low LRs look best (panels below); after it, the ranking changes.</li>"
+                 "<li>One run per setting, so run-to-run variation is not measured.</li></ul>")
     if A["len"]:
         xs = [math.log2(float(l)) for l in R["lrs"]]; S = []
         for h, v in A["len"].items(): S.append({"name": f"{h}B tokens", "y": [round(1000 * (dict(v["pts"])[float(l)] - v["best"][1]), 2) if float(l) in dict(v["pts"]) else None for l in R["lrs"]], "color": SHADES[h]})
-        body += line_chart(xs, S, title="Cost of missing the best LR, after decay", y_label="CE above the best LR (0.001 nats)", x_label="constant LR before the decay (log scale)", xlabels=R["lrs"], W=620, H=340, yfmt="{:.0f}")
+        body += line_chart(xs, S, title="Cost of missing the best LR (after decay, held-out tuning set)", y_label="CE above the best LR (0.001 nats)", x_label="constant LR before the decay (log scale)", xlabels=R["lrs"], W=620, H=340, yfmt="{:.0f}")
     if "slope" in A:
         toks = [v["tok"] for v in A["len"].values()] + [TARGET]; best = {t: l for t, l in A["ok"]}
-        body += line_chart([math.log(t) for t in toks], [{"name": "best decayed LR", "y": [1e4 * best[t] if t in best else None for t in toks], "color": "#257de0"},
+        body += line_chart([math.log(t) for t in toks], [{"name": "best LR, measured", "y": [1e4 * best[t] if t in best else None for t in toks], "color": "#257de0"},
                            {"name": f"fit, LR ~ tokens^{A['slope']:.2f}", "y": [1e4 * A["f"](t) for t in toks], "dashed": True, "color": "#666666"}],
-                           title="Best LR against training length", y_label="LR (units of 1e-4, log scale)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=620, H=340, yfmt="{:.0f}", logticks=[3, 4, 6, 8, 12, 16, 24])
-    rows = []
+                           title="Best LR against training length (after decay, held-out tuning set)", y_label="LR (units of 1e-4, log scale)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=620, H=340, yfmt="{:.0f}", logticks=[3, 4, 6, 8, 12, 16, 24])
+    body += "<h4>Every run, before and after its decay (held-out CE; hover for the numbers)</h4>"
     for h in R["horizons"]:
-        v = A["len"].get(h); b = v["best"] if v else None
-        rows.append([f"{h}B", *[f4((R["decay"][h].get(l, {}).get("end") or {}).get("val")) for l in R["lrs"]], "&ndash;" if not b else lr(b[0]) if b[2] else f"at the edge ({lr(b[0])})", f4(b[1]) if b else "&ndash;"])
-    body += "<h4>After the decay (held-out CE, tuning set)</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]], "best LR (quadratic)", "CE there"], rows)
-    body += "<h4>Just before the decay, same runs</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]]], [[f"{h}B", *[f4((R["decay"][h].get(l, {}).get("start") or {}).get("val")) for l in R["lrs"]]] for h in R["horizons"]])
-    body += "<h4>After the decay, reporting set</h4>" + table(["length", *[f"LR {l}" for l in R["lrs"]]], [[f"{h}B", *[f4((R["decay"][h].get(l, {}).get("end") or {}).get("report")) for l in R["lrs"]]] for h in R["horizons"]])
-    out.append(card("results", "1. Learning rate against training length", chart_css + body))
+        g = lambda k, sp: [(R["decay"][h].get(l, {}).get(k) or {}).get(sp) for l in R["lrs"]]
+        body += line_chart(xs, [{"name": "before decay, tuning set", "y": g("start", "val"), "dashed": True, "color": "#84b9f3"}, {"name": "after decay, tuning set", "y": g("end", "val"), "color": "#1b64be"},
+                                {"name": "after decay, reporting set", "y": g("end", "report"), "color": "#f47230"}],
+                           title=f"{h}B tokens", y_label="held-out CE", x_label="constant LR before the decay (log scale)", xlabels=R["lrs"], W=330, H=300, yfmt="{:.2f}")
+    out.append(sec(1, "LR against training length", card("results", "1. Learning rate against training length", chart_css + body)))
     L = R.get("lb")
     if L and any(v[h]["end"] for v in L["weights"].values() for h in v):
         ws = sorted(L["weights"], key=float); g = lambda w, h, k, sp="val": (L["weights"][w][h].get(k) or {}).get(sp)
@@ -99,7 +105,7 @@ def section(card, table, line_chart, chart_css=""):
                            title="Held-out CE after decay, relative to weight 0.01", y_label="CE minus CE at 0.01 (0.001 nats)", x_label="load-balancing weight", xlabels=ws, W=620, H=320, yfmt="{:.0f}")
         body += table(["weight", "8B, after decay", "16B, after decay", "8B, before decay", "16B, before decay", "16B after decay, reporting set"],
                       [[w + (" (recipe)" if w == "0.01" else ""), f4(g(w, "8", "end")), f4(g(w, "16", "end")), f4(g(w, "8", "start")), f4(g(w, "16", "start")), f4(g(w, "16", "end", "report"))] for w in ws])
-        out.append(card("results", "2. Load-balancing weight", body))
+        out.append(sec(2, "Load-balancing weight", card("results", "2. Load-balancing weight", body)))
     B = R.get("baseline")
     if B and B["ce"]:
         done = str(B["steps"]) in B["ce"]
@@ -125,10 +131,12 @@ def section(card, table, line_chart, chart_css=""):
             rows.append(["130B (LR 4.5e-4)", f4(v["got"]), f4(v["f"](TARGET)), f4(F["report"]["got"]), f4(F["report"]["f"](TARGET))])
             rows.append(["130B, straight line through 16B and 32B", "", f4(math.log(v["line"](TARGET))), "", f4(math.log(F["report"]["line"](TARGET)))])
             body += table(["length", "tuning set: CE at the best LR", "fit", "reporting set: CE at the best LR", "fit"], rows)
-        out.append(card("results", "3. The 130B baseline", body))
-    out.append(split_card(card, table, line_chart, B))
-    out.append(loop_card(card, table, line_chart))
-    return "".join(out)
+        out.append(sec(3, "130B baseline", card("results", "3. The 130B baseline", body)))
+    for i, short, html in ((4, "Split training at 130B", split_card(card, table, line_chart, B)), (5, "Disjoint-training loop", loop_card(card, table, line_chart))):
+        if html: out.append(sec(i, short, html))
+    nav = ('<nav style="position:sticky;top:0;z-index:6;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px">'
+           '<b>Contents</b>' + "".join(f"""<a href="#pr-{i}" onclick="document.getElementById('pr-{i}').scrollIntoView({{behavior:'smooth',block:'start'}});return false">{f'{i}. ' if i else ''}{short}</a>""" for i, short in sorted(toc)) + "</nav>")
+    return nav + "".join(out)
 
 
 def split_card(card, table, line_chart, B):
