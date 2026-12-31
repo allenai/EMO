@@ -265,11 +265,11 @@ def loop_card(card, table, line_chart):
            ("10 of 15 layers cut", 66.7, L.format("w3inv_"), 0), ("every layer: 128 shared, 96 owned per group", 75.0, L.format("sh128_"), 1), ("all 15 layers cut", 100.0, L.format(""), 0)]
     body += table(["experts owned by one group", "layout", "merged, 20B", "annealed, 22.2B", "minus joint"], [[f"{x:.0f}%", lab, f4(pre(t)), f4(end(t)), d4(end(t))] for lab, x, t, _ in lay]
                   + [["0%", "joint, batch 64 (target)", f4(v(J["pre"])), f4(v(J["end"])), ""], ["0%", "joint, batch 256, LR 9e-4 (bound)"] + row("", "joint_bs256_lr9e-4")[1:]])
-    xs = [x for _, x, _, _ in lay]
+    lay = [r for r in lay if end(r[2]) is not None]; xs = [x for _, x, _, _ in lay]   # the chart shows finished runs only
     body += line_chart(xs, [{"name": "disjoint, sync every 16 steps", "y": [end(t) for _, _, t, _ in lay], "color": "#257de0"},
                             {"name": "joint, batch 64", "y": [v(J["end"])] * len(xs), "const": True, "dashed": True, "color": "#667085"},
                             {"name": "joint, batch 256", "y": [end("joint_bs256_lr9e-4")] * len(xs), "const": True, "dashed": True, "color": "#98a2b3"}],
-                       title="Annealed CE against the share of experts owned by one group", y_label="tuning CE after the anneal", x_label="experts owned by one group", yfmt="{:.3f}")
+                       title="Annealed CE against the share of experts owned by one group", y_label="tuning CE after the anneal", x_label="experts owned by one group", yfmt="{:.2f}", xlabels=["" if abs(x - 50) < 1 else f"{x:.0f}%" for x in xs])
     body += ("<p>The cost follows the share of owned experts, not where they sit: 256 shared plus 64 owned in every layer scores the same as cutting 7 whole layers. "
              "Dealing the owned experts out again at random during training does not help (below), so the cost is not that the four groups become four redundant models.</p>")
     body += "<p><b>How often must the groups synchronise?</b> 5 of 15 layers cut, standard routing, best LR and momentum found for each interval.</p>"
