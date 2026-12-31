@@ -118,6 +118,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("cmd", choices=["partition", "slice", "merge", "pin"])
     ap.add_argument("--k", type=int, default=4); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--usage", type=Path, help="partition: folder written by tiny275m.py OLMOE3_DUMP_USAGE; the experts are cut into groups used by the same documents instead of at random")
+    ap.add_argument("--shared", type=int, default=0, help="partition: in every cut layer this many experts are held by all groups (trained by all, averaged); only the others are dealt out")
     ap.add_argument("--whole", default="", help="partition: comma list of MoE layers kept whole (every group holds all their experts; merge averages them like any shared tensor)")
     ap.add_argument("--src", type=Path, action="append"); ap.add_argument("--groups", type=Path); ap.add_argument("--group", type=int); ap.add_argument("--step", type=int)
     ap.add_argument("--batch-seqs", type=int, default=64, help="slice: the batch (sequences) of the run that will load this slice; --step counts batches of that size")
@@ -137,6 +138,11 @@ def main():
         whole = sorted(int(x) for x in a.whole.split(",") if x); assert set(whole) <= set(MOE_LAYERS), whole
         G = {"k": a.k, "seed": a.seed, "num_experts": E, "whole": whole,   # a permutation is drawn for whole layers too, so the other layers' groups do not depend on --whole
              "groups": {str(l): [list(range(E))] * a.k if l in whole else g for l in MOE_LAYERS for g in [[sorted(map(int, g)) for g in np.array_split(rng.permutation(E), a.k)]]}}
+        if a.shared:   # in every layer that is not whole, the first --shared experts of a second permutation are held by all groups; the rest are dealt to the groups
+            assert 0 < a.shared < E and (E - a.shared) % a.k == 0, a.shared; rng2 = np.random.default_rng(a.seed + 1); G["shared"] = a.shared
+            for l in MOE_LAYERS:
+                perm = rng2.permutation(E)
+                if l not in whole: G["groups"][str(l)] = [sorted(map(int, [*perm[:a.shared], *g])) for g in np.array_split(perm[a.shared:], a.k)]
         a.out.parent.mkdir(parents=True, exist_ok=True); a.out.write_text(json.dumps(G)); print(f"wrote {a.out}: {a.k} groups of {E // a.k} experts in layers {MOE_LAYERS[0]}..{MOE_LAYERS[-1]}, whole: {whole}"); return
     if a.cmd == "pin":
         print("wrote", write(None, a.src[0], a.out, a.step)); return

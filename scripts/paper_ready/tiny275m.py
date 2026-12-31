@@ -488,10 +488,12 @@ def lsgd_setup(tm) -> None:
             for j, idx in enumerate(L): own[j, torch.tensor(idx)] = 1.0
             assert len(L) == K and p.numel() % E == 0, (name, len(L), E, p.shape)
             if bool((own.sum(0) == K).all()): navg += 1; continue                       # a whole layer: every group trains every expert
-            assert bool((own.sum(0) == 1).all()), f"{name}: the groups neither partition the experts nor all hold all of them"
+            cnt = own.sum(0); assert bool(((cnt == 1) | (cnt == K)).all()), f"{name}: an expert is held by some groups but not by one or all"
             # slice c of a flat expert-major tensor is rows c*E/n .. (c+1)*E/n; this rank contributes its rows with weight 1 if its group owns them, else 0
             assert not sharded or E % n == 0, f"{name}: {E} expert rows do not split into {n} slices"
-            rows[name] = (own[g, c * (E // n):(c + 1) * (E // n)] if sharded else own[g]).to(optim.device)
+            # an expert of one group: weight 1 from its owner, 0 from the others (the sum is the owner's row); an expert that all groups hold: 1/K (the mean)
+            sl = slice(c * (E // n), (c + 1) * (E // n)) if sharded else slice(None)
+            rows[name] = (own[g] / cnt)[sl].to(optim.device); LS.setdefault("owned", {})[name] = (cnt == 1)[sl].to(optim.device)
             assert E % K == 0; LS.setdefault("cut", {})[name] = (m.group(1), sharded); LS.setdefault("cut_layers", {})[m.group(1)] = E
     assert len(rows) == 3 * sum(len(L[0]) < 1 + max(max(x) for x in L) for L in G.values()), f"{len(rows)} expert tensors are copied from owners"
     LS["rows"] = rows
@@ -531,6 +533,7 @@ def lsgd_repartition(tm, step: int) -> None:
     from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
     K, H = LOCAL_SGD; rot = step // (H * LSGD_REPART)
     if LS.get("rot") == rot: return
+    assert all(bool(o.all()) for o in LS.get("owned", {}).values()), "OLMOE3_LSGD_REPART with a layer that has shared experts"
     LS["rot"] = rot; n = get_world_size() // K; g, c = LS["g"], LS["c"]; dev = tm.optim.device; own = {}; nm = 0
     for layer, E in sorted(LS.get("cut_layers", {}).items()):
         gen = torch.Generator().manual_seed(1_000_003 * rot + 97 * int(layer) + 12345); o = torch.zeros(E)
@@ -566,7 +569,12 @@ def lsgd_sync(tm, step: int, why: str) -> None:
                 slow = LS.setdefault("slow", {})
                 if name not in slow: slow[name] = [new.clone(), torch.zeros_like(new)]   # first sync: nothing to compare with yet
                 elif w is not None and LSGD_OWNED >= 0:   # experts trained by one group only: no momentum, the owner's change since the last sync scaled by LSGD_OWNED
-                    prev = slow[name][0]; new = prev + LSGD_OWNED * (new - prev); prev.copy_(new)
+                    prev, u = slow[name]; ow = LS["owned"][name]
+                    if bool(ow.all()): new = prev + LSGD_OWNED * (new - prev)
+                    else:   # a layer with owned AND shared experts: the shared rows are averaged weights and take the momentum like any other
+                        ow = ow[:, None].expand(len(ow), new.numel() // len(ow)).reshape(-1); u.mul_(LSGD_MOM[0]).add_(prev - new).masked_fill_(ow, 0.0)
+                        new = torch.where(ow, prev + LSGD_OWNED * (new - prev), prev - LSGD_MOM[1] * u)
+                    prev.copy_(new)
                 else:
                     prev, u = slow[name]; u.mul_(LSGD_MOM[0]).add_(prev - new); new = prev - LSGD_MOM[1] * u; prev.copy_(new)
             t.copy_(new.view_as(t))
