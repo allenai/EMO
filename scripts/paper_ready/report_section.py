@@ -105,7 +105,7 @@ def timeline(pts, refs, marks, title, W=1120, H=430, ylo=2.30, yhi=2.40):
         else: o.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4.5" fill="{col}" fill-opacity=".55" stroke="#fff" stroke-width="1" data-tip="{tip}"/>')
     lx = x0
     for _, lab, col in dict.fromkeys(p["kind"] for p in pts): o.append(f'<circle cx="{lx + 5}" cy="{H - 30}" r="5" fill="{col}"/><text x="{lx + 15}" y="{H - 26}" font-size="12" fill="{INK}">{esc(lab)}</text>'); lx += 30 + 6.4 * len(lab)
-    o.append(f'<line x1="{lx}" y1="{H - 30}" x2="{lx + 22}" y2="{H - 30}" stroke="#257de0" stroke-width="2"/><text x="{lx + 28}" y="{H - 26}" font-size="12" fill="{INK}">best so far (numbered: see list)</text>')
+    o.append(f'<line x1="{lx}" y1="{H - 30}" x2="{lx + 22}" y2="{H - 30}" stroke="#257de0" stroke-width="2"/><text x="{lx + 28}" y="{H - 26}" font-size="12" fill="{INK}">best so far (numbered: see table)</text>')
     o.append(f'<text x="{x0 + pw / 2}" y="{H - 6}" font-size="11" text-anchor="middle" fill="{MUTED}">when the experiment finished (2026); hover a dot for the run</text>'
              f'<text transform="translate(12 {y0 + ph / 2}) rotate(-90)" font-size="11" text-anchor="middle" fill="{MUTED}">held-out CE after the anneal (lower is better)</text></svg></div>')
     return "".join(o)
@@ -188,22 +188,22 @@ def split_card(card, table, line_chart, B):
     lg = lambda key: best(next((r for lab, r in Lg.items() if all(k in lab for k in key)), None))
     body = (f"<p><b>Goal:</b> train the model as {P['k']} sub-models that never see each other from 10B to 130B tokens, merge them, and measure how far the merged model is behind joint training.</p>"
             f"<p><b>Setup:</b> mixed-pool EMO 512e, joint to 10B. Then each sub-model gets a random {512 // P['k']} of the 512 experts in every MoE layer plus a copy of everything else, and trains on its own quarter of the data. "
-            "Merging puts the experts back and averages the rest. The LR decays over the last 10% (117B to 130B). Held-out tuning set.</p>")
+            "Merging puts the experts back and averages the rest; <b>never synced</b> means the sub-models are merged once, at 117B (their earlier points on the curve are copies merged only to be scored). The LR decays over the last 10% (117B to 130B). Held-out tuning set.</p>")
     if jv:
         body += ("<ul><li><b>Every variant ends 0.05 to 0.07 behind joint EMO.</b> Sub-model LR, re-drawing the partition, and sharing some layers each move the result by about 0.01.</li>"
                  "<li><b>Decay after merging.</b> Decaying the sub-models separately and merging afterwards is far worse.</li>"
                  "<li><b>Best:</b> 8 of 15 layers shared and a merge every 10B.</li></ul>")
         blue, grey = "#257de0", "#98a2b3"
-        rows = [("all layers split, sub-models decay separately", v(V0["split_decay"]), grey), ("all layers split (decay after merging, as all below)", v(V0["merged_decay"]), blue)]
-        rows += [(f"first MoE layer shared", v(w["merged_decay"]), blue) for w in W.values() if w["layers"] == "1"]
-        rows += [("sub-model LR 1e-3 instead of 4.5e-4 (as all below)", lg(("all layers split", "fixed")), blue), ("+ merged and re-partitioned every 10B", lg(("all layers split", "re-partitioned")), blue),
+        rows = [("all layers split, never synced; sub-models decay separately", v(V0["split_decay"]), grey), ("all layers split, never synced (decay after merging, as all below)", v(V0["merged_decay"]), blue)]
+        rows += [(f"first MoE layer shared, never synced", v(w["merged_decay"]), blue) for w in W.values() if w["layers"] == "1"]
+        rows += [("all layers split, never synced, sub-model LR 1e-3 (as all below)", lg(("all layers split", "fixed")), blue), ("all layers split, merged and re-partitioned every 10B", lg(("all layers split", "re-partitioned")), blue),
                  ("5 of 15 layers shared, never synced", lg(("1,4,7,10,13", "never")), blue), ("8 of 15 layers shared, never synced", lg(("1,3,5,7", "never")), blue),
                  ("8 of 15 layers shared, merged every 10B", lg(("1,3,5,7", "re-partitioned")), blue)]
         body += hbar(rows, jv, "joint EMO", "AFTER the decay, at 130B: merged model against joint EMO (held-out tuning set)", "held-out CE (lower is better); in brackets: behind joint EMO", W=900, label_w=360)
         xs = sorted({int(m) for r in Lg.values() for m in r["curve"]} | {P["split_step"], P["end"]}); fx = {int(m): v(c["merged"]) for m, c in V0.get("curve", {}).items()}
         S = [{"name": "joint EMO", "y": [v(joint.get(m)) for m in xs], "color": "#f47230", "gap": True},
-             {"name": "all layers split, LR 4.5e-4", "y": [{**fx, P["split_step"]: v(joint.get(P["split_step"])), P["end"]: v(V0["merged_decay"])}.get(m) for m in xs], "color": "#98a2b3", "gap": True}]
-        for key, name, col in ((("all layers split", "fixed"), "all layers split, LR 1e-3", "#257de0"), (("1,3,5,7", "never"), "8 layers shared, never synced", "#7b61c9"), (("1,3,5,7", "re-partitioned"), "8 layers shared, merged every 10B", "#00b894")):
+             {"name": "all layers split, never synced, LR 4.5e-4", "y": [{**fx, P["split_step"]: v(joint.get(P["split_step"])), P["end"]: v(V0["merged_decay"])}.get(m) for m in xs], "color": "#98a2b3", "gap": True}]
+        for key, name, col in ((("all layers split", "fixed"), "all layers split, never synced, LR 1e-3", "#257de0"), (("1,3,5,7", "never"), "8 layers shared, never synced", "#7b61c9"), (("1,3,5,7", "re-partitioned"), "8 layers shared, merged every 10B", "#00b894")):
             r = next((r for lab, r in Lg.items() if all(k in lab for k in key)), None)
             if r: S.append({"name": name, "y": [{**{int(m): v(c) for m, c in r["curve"].items()}, P["split_step"]: v(joint.get(P["split_step"])), P["end"]: best(r)}.get(m) for m in xs], "color": col, "gap": True})
         body += line_chart([tok(m) for m in xs], S, title="Merged model through training: BEFORE the decay up to 117B, AFTER it at 130B (held-out tuning set)", y_label="held-out CE", x_label="tokens trained, all sub-models together (B)",
@@ -229,17 +229,25 @@ def loop_card(card, table, line_chart):
     K = {"split": ("split", "disjoint, partitioned data", blue), "more": ("more", "disjoint, more data than joint", orange), "ref": ("ref", "joint control or synced every step", grey)}
     kind = lambda x: K["ref"] if x["tag"].startswith(("joint_", "probe_joint")) or x["tag"] == "noop" or x.get("docgrp") or (x.get("grp") and not x.get("lsgd")) else K["more"] if (x.get("more") or 1) > 1 else K["split"]
     pts = sorted(({"t": dt.datetime.fromisoformat(x["t"].replace("Z", "+00:00")), "v": v(x["end"]), "kind": kind(x), "name": x["tag"], "tip": x["note"]} for x in P["exps"] if x["end"] and x.get("t")), key=lambda p: p["t"])
-    names = {"m_s2_lr2.25e-4": "plain split with a scaled merge", "soup": "average every weight at the merge", "soup_r4": "merge 4 times instead of once", "w2_r4_no_emo": "8 of 15 layers shared; standard routing in the groups",
-             "w3_r4_no_emo": "10 of 15 layers shared", "soup_r4_no_emo": "all layers split again, every weight averaged at 4 merges, standard routing", "lsgd16_w3_no_emo": "sync every 16 steps", "lsgd16_w3_no_emo_lr9e-4": "LR 9e-4 in the groups", "lsgd16_w3_no_emo_lr1.8e-3": "LR 1.8e-3",
-             "lsgd16m0.5_w3_no_emo_lr9e-4": "slow momentum across the syncs", L.format("w3_"): "no momentum on the private experts"}
+    # each record run's full recipe: (private experts, routing in the groups, sync, group LR, other)
+    cfg = {"m_s2_lr2.25e-4": ("100% (all 15 layers cut)", "EMO pools", "never (one merge at 20B)", "2.25e-4", "merged update doubled"), "soup": ("0% (4 full copies)", "EMO pools", "never (one merge at 20B)", "4.5e-4", ""),
+           "soup_r4": ("0% (4 full copies)", "EMO pools", "every 2.5B tokens", "4.5e-4", ""), "w2_r4_no_emo": ("47% (7 layers cut)", "standard top-k", "every 2.5B tokens", "4.5e-4", ""),
+           "w3_r4_no_emo": ("33% (5 layers cut)", "standard top-k", "every 2.5B tokens", "4.5e-4", ""), "soup_r4_no_emo": ("0% (4 full copies)", "standard top-k", "every 2.5B tokens", "4.5e-4", ""),
+           "lsgd16_w3_no_emo": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "4.5e-4", ""), "lsgd16_w3_no_emo_lr9e-4": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "9e-4", ""),
+           "lsgd16_w3_no_emo_lr1.8e-3": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "1.8e-3", ""), "lsgd16m0.5_w3_no_emo_lr9e-4": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "9e-4", "slow momentum 0.5 across syncs"),
+           L.format("w3_"): ("33% (5 layers cut)", "standard top-k", "every 16 steps", "9e-4", "slow momentum 0.5, on shared weights only")}
     marks = {}; bestv = 9
     for i, p in enumerate(pts):
         if p["kind"][0] == "split" and p["v"] < bestv: bestv = p["v"]; marks[i] = len(marks) + 1
     if pts:
         body += timeline(pts, [(jv, "joint baseline"), (b256, "joint, LR 9e-4, batch 256")], marks, f"All {len(pts)} experiments in the order they finished: CE AFTER the anneal (held-out tuning set)")
-        body += ("<p style='font-size:13px;margin:0 0 4px'><b>Each new best, in order:</b></p><ol style='columns:2;font-size:13px;margin-top:0;max-width:980px'>"
-                 + "".join(f"<li>{names.get(pts[i]['name'], pts[i]['name'])} ({pts[i]['v']:.4f})</li>" for i in marks) + "</ol>")
         body += "<p style='font-size:12px;color:#666'>Triangles at the top are runs above 2.40. Orange runs give each group more data than its quarter, so they are not counted as a best.</p>"
+        rows = []; prev = None
+        for i, k in marks.items():
+            c = cfg.get(pts[i]["name"]); cells = [pts[i]["name"]] if c is None else [x or "&ndash;" if prev is None or x == prev[j] else f"<b style='background:#dbeafe;padding:1px 4px;border-radius:3px'>{x or 'removed'}</b>" for j, x in enumerate(c)]
+            rows.append([str(k), f"{pts[i]['v']:.4f}"] + cells); prev = c or prev
+        body += ("<p><b>The numbered runs: the full recipe of each new best.</b> A highlighted cell is what changed from the best before it. The runs are not strictly cumulative: each new best is a complete recipe, "
+                 "and a change is carried forward only if the later rows still show it.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows))
     # how much can be private
     lay = [(33.3, L.format("w3_")), (46.7, L.format("w2_")), (50.0, L.format("sh256_")), (66.7, L.format("w3inv_")), (75.0, L.format("sh128_")), (100.0, L.format(""))]; lay = [r for r in lay if end(r[1]) is not None]; xs = [x for x, _ in lay]
     body += line_chart(xs, [{"name": "disjoint, sync every 16 steps", "y": [end(t) for _, t in lay], "color": blue}, {"name": "joint baseline", "y": [jv] * len(xs), "const": True, "dashed": True, "color": "#667085"},
