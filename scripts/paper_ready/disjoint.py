@@ -54,13 +54,20 @@ DEF = dict(lr=JOINT_LR,      # sub-model LR
            env={},           # extra env of the sub-model runs
            dec_env={},       # extra env of the anneal
            src=None,         # (step dirs, groups.json): merge these instead of training
+           b1=0,             # with joint_bs: the batch-64 step of the merge instead of 20B (223,160 = 117B: the anneal then ends at 130B, like the runs of split.py)
+           mids=(),          # with joint_bs: earlier batch-64 steps at which the same run is also merged and annealed (to step / 0.9), like the token budgets of lr_sweep.py: one run, several budgets
+           keepall=False,    # nothing is deleted at the end (the merged model before the anneal and the sub-model run stay; pair with dec_env OLMOE3_KEEP_FINAL=1)
            keep=False,       # keep the last round's sub-model checkpoints (so that a later `src` experiment can merge them again)
            note="")
 ALL = ",".join(map(str, range(1, 16)))
 PROBE = ",".join(str(B1 + d) for d in (10, 30, 100, 300, 1000))
 HIER = {"OLMOE3_DOCGROUPS_EVAL": 1}
 BASE = ([f"paper_ready/disjoint/base/runs/dj_base_r0_sub{g}/step{[23842, 28611, 33380, 38147][g]}" for g in range(K)], "paper_ready/disjoint/base/r0/groups.json")   # `base` kept its sub-models
+SW = dict(joint_bs=256, grp=True, lsgd=477, whole="1,3,5,7,9,11,13,15", env={"OLMOE3_GROUPS_FULLPOOL": 1, "OLMOE3_LSGD_MOM": "0.5,1", "OLMOE3_LSGD_OWNED": "0.5", "OLMOE3_EMO_RANDOM_FRAC": "0", "OLMOE3_EPHEMERAL": 954, "_MIN_RUNTIME": "8h"})
 EXPS = [
+    # --- 2026-12-31: group-LR sweep for the 130B run, built like lr_sweep.py. Fixed recipe: 7 of 15 MoE layers cut (47% of experts private), 4 groups synced every 477 steps (1B tokens), standard routing,
+    # slow momentum 0.5 on shared weights only. One run per LR from the 10B model to 50B; merged at 20B / 30B / 50B (steps on sync boundaries) and each merge annealed from 4.5e-4 over the last 10% (to 22.2B / 33.3B / 55.6B).
+    *[dict(tag=f"sw477_w2_lr{lr}", lr=lr, b1=95400, mids=(38160, 57240), **SW, note=f"group-LR sweep: 47% private, sync every 1B tokens, group LR {lr}; budgets 22.2B / 33.3B / 55.6B") for lr in ("3.2e-4", "4.5e-4", "6.4e-4", "9e-4", "1.3e-3")],
     dict(tag="m_s2_lr4.5e-4", src=OLD("4.5e-4"), merge="--base {base} --shared-scale 2", note="old 4.5e-4 sub-models; shared weights = base + 2 x mean update"),
     dict(tag="m_s4_lr4.5e-4", src=OLD("4.5e-4"), merge="--base {base} --shared-scale 4", note="same, 4 x (the sum of the four updates)"),
     dict(tag="m_s2_lr2.25e-4", src=OLD("2.25e-4"), merge="--base {base} --shared-scale 2", note="old 2.25e-4 sub-models; 2 x mean update"),
@@ -185,6 +192,7 @@ EXPS = [{**DEF, **x} for x in EXPS]; assert len({x["tag"] for x in EXPS}) == len
 def steps_for(x):
     tag = x["tag"]; D_, DW = f"paper_ready/disjoint/{tag}", f"{L.W}/disjoint/{tag}"; run = lambda n: f"dj_{tag}_{n}"
     whole = ALL if x["whole"] == "all" else x["whole"]; full = whole == ALL
+    M1 = x["b1"] or B1; E1 = round(M1 / 0.9); assert M1 == B1 or (x["joint_bs"] and not x["scratch"]), "b1 is for joint_bs experiments"   # the merge step and the end of the anneal
     e = {"OLMOE3_EMO": 1, "OLMOE3_EMO_RANDOM_FRAC": "0.2", "OLMOE3_WANDB_TAGS": f"disjoint,dj_{tag}", "OLMOE3_SAVE_ROOT": f"{DW}/runs", "_MIN_RUNTIME": "2h"}
     if x["nodes"]: assert x["bs"] == 64 and not x["joint_bs"] and x["nodes"] in (1, 2); e.update({"_NODES": x["nodes"], "OLMOE3_ACCUM": 1, "_MIN_RUNTIME": "4h"})
     bs = x["bs"]; cv = lambda s: s * 64 // bs; assert bs in (16, 64, 256)    # steps at batch 64 -> steps at batch bs
@@ -192,13 +200,15 @@ def steps_for(x):
     if x["sub_nodes"]: assert bs == 64 and not x["nodes"] and x["sub_nodes"] in (1, 2); e_sub = {"_NODES": x["sub_nodes"], "OLMOE3_RANK_MB": 8 // x["sub_nodes"], "_MIN_RUNTIME": "4h"}
     fmt = lambda d, **kw: {k: v.format(**kw) if isinstance(v, str) else v for k, v in d.items()}
     if x["joint_bs"]:
-        q = x["joint_bs"] // 64; s0, s1 = B0 // q, round(B1 / q); G = f"{D_}/groups.json"; sub = f"{D_}/runs/{run('r0_sub0')}"
-        assert not (x["grp"] and x["docgrp"]) and (not x["scratch"] or q == 1)
+        q = x["joint_bs"] // 64; s0, s1 = B0 // q, round(M1 / q); G = f"{D_}/groups.json"; sub = f"{D_}/runs/{run('r0_sub0')}"
+        assert not (x["grp"] and x["docgrp"]) and (not x["scratch"] or q == 1) and all(m % q == 0 and m < M1 for m in x["mids"])
         yield run("cut0"), "tool", " && ".join([f"{TOOLS} partition --k {K} --whole {ALL} --out {G}"] + ([] if x["scratch"] else [f"{TOOLS} slice --src {JOINT_CKPT} --groups {G} --group 0 --step {s0} --batch-seqs {x['joint_bs']} --out {D_}/start"])
                                                  + ([f"{TOOLS} partition --k {K} --seed 0{' --whole ' + whole if whole and x['grp'] else ''}{' --shared %d' % x['shared'] if x['shared'] else ''} --out {D_}/part.json"] if x["grp"] or x["docgrp"] else [])), [f"joint:{B0}"]
         yield run("r0_sub0"), "train", {**e, "OLMOE3_LR": x["lr"], "OLMOE3_STEPS": s1, **({"OLMOE3_FIXED_STEPS": f"{B0},{B1}", "_MIN_RUNTIME": "8h"} if x["scratch"] else {"OLMOE3_LOAD_PATH": f"{DW}/start/step{s0}"}), "OLMOE3_BATCH_SEQS": x["joint_bs"], "_NODES": 4 * q,
-                                        **({"OLMOE3_GROUPS": f"{DW}/part.json"} if x["grp"] else {}), **({"OLMOE3_LOCAL_SGD": f"{K},{x['lsgd']}"} if x["lsgd"] else {}), **({"OLMOE3_DOCGROUPS": f"{DW}/part.json"} if x["docgrp"] else {}), **x["env"]}, [run("cut0")]
-        yield run(f"merge{B1}"), "tool", f"{TOOLS} slice --src {sub}/step{s1} --groups {G} --group 0 --step {B1} --out {D_}/merged && rm -rf {D_}/start" + ("" if x["keep"] else f" {sub}"), [run("r0_sub0")]
+                                        **({"OLMOE3_GROUPS": f"{DW}/part.json"} if x["grp"] else {}), **({"OLMOE3_LOCAL_SGD": f"{K},{x['lsgd']}"} if x["lsgd"] else {}), **({"OLMOE3_DOCGROUPS": f"{DW}/part.json"} if x["docgrp"] else {}),
+                                        **({"OLMOE3_FIXED_STEPS": ",".join(str(m // q) for m in x["mids"])} if x["mids"] else {}), **x["env"]}, [run("cut0")]
+        yield run(f"merge{M1}"), "tool", f"{TOOLS} slice --src {sub}/step{s1} --groups {G} --group 0 --step {M1} --out {D_}/merged && rm -rf {D_}/start" + ("" if x["keep"] or x["keepall"] or x["mids"] else f" {sub}"), [run("r0_sub0")]
+        for m in x["mids"]: yield run(f"merge{m}"), "tool", f"{TOOLS} slice --src {sub}/step{m // q} --groups {G} --group 0 --step {m} --out {D_}/merged", [run("r0_sub0")]
     elif x["rounds"] == 0:
         yield run(f"merge{B1}"), "tool", f"{TOOLS} partition --k {K} --whole {ALL} --out {D_}/groups.json && {TOOLS} slice --src {x['start'] or JOINT_CKPT} --groups {D_}/groups.json --group 0 --step {B1} --out {D_}/merged", [f"joint:{B1 if x['start'] else B0}"]
     elif x["src"]:
@@ -221,8 +231,10 @@ def steps_for(x):
             rm = f"rm -rf {D_}/r{r}/start" + (f" {D_}/{P}" if x["own"] else "") + ("" if last and x["keep"] else " " + " ".join(subs)) + ("" if r == 0 else f" {D_}/merged/step{b0}")
             yield run(f"merge{b1}"), "tool", " && ".join([f"{TOOLS} merge {' '.join(f'--src {subs[g]}/step{s1[g]}' for g in range(K))} --groups {G} --step {b1} --out {D_}/merged "
                                                          + (f"--own {D_}/{P} " if x["own"] else "") + x["merge"].format(base=src), rm]), [run(f"r{r}_sub{g}") for g in range(K)]
-    yield run("dec"), "train", {**e, "OLMOE3_LR": x["dec_lr"], "OLMOE3_STEPS": END, "OLMOE3_DECAY_STEPS": DEC, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{DW}/merged/step{B1}", **fmt(x["dec_env"], start=B1, dw=DW)}, [run(f"merge{B1}")]
-    yield run("clean"), "tool", f"rm -rf {D_}/merged {D_}/runs/{run('dec')}/step*" + ("" if x["keep"] else f" {D_}/runs/dj_{tag}_r*"), [run("dec")]
+    yield run("dec"), "train", {**e, "OLMOE3_LR": x["dec_lr"], "OLMOE3_STEPS": E1, "OLMOE3_DECAY_STEPS": E1 - M1, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{DW}/merged/step{M1}", **fmt(x["dec_env"], start=M1, dw=DW)}, [run(f"merge{M1}")]
+    for m in x["mids"]:
+        yield run(f"dec{m}"), "train", {**e, "OLMOE3_LR": x["dec_lr"], "OLMOE3_STEPS": round(m / 0.9), "OLMOE3_DECAY_STEPS": round(m / 0.9) - m, "OLMOE3_KEEP_FINAL": 0, "OLMOE3_LOAD_PATH": f"{DW}/merged/step{m}", **fmt(x["dec_env"], start=m, dw=DW)}, [run(f"merge{m}")]
+    yield run("clean"), "tool", "true" if x["keepall"] else f"rm -rf {D_}/merged {D_}/runs/dj_{tag}_dec*/step*" + ("" if x["keep"] else f" {D_}/runs/dj_{tag}_r*"), [run("dec")] + [run(f"dec{m}") for m in x["mids"]]
 
 
 def state(tag): f = SDIR / f"{tag}.json"; return json.loads(f.read_text()) if f.exists() else {}
@@ -238,7 +250,9 @@ def main():
         J = json.loads(SP.STATE.read_text()); ref = {"pre": ce(J, TARGET, B1), "end": ce(J, TARGET, END)}; rows = []
         for x in EXPS:
             S = state(x["tag"]); d = f"dj_{x['tag']}_dec"
-            rows.append({**{k: v for k, v in x.items() if k != "src"}, "src": bool(x["src"]), "pre": ce(S, d, B1), "end": ce(S, d, END), "t": next((y.get("since") or y.get("created") for y in S.get(d, []) if str(END) in y.get("ce", {})), None), "jobs": {n: [y["id"] for y in X if "id" in y] for n, X in S.items()}})
+            M = x["b1"] or B1; E = round(M / 0.9)
+            rows.append({**{k: v for k, v in x.items() if k != "src"}, "src": bool(x["src"]), "pre": ce(S, d, M), "end": ce(S, d, E), "t": next((y.get("since") or y.get("created") for y in S.get(d, []) if str(E) in y.get("ce", {})), None),
+                         "budgets": {str(m): {"pre": ce(S, f"{d}{m}", m), "end": ce(S, f"{d}{m}", round(m / 0.9))} for m in x["mids"]}, "jobs": {n: [y["id"] for y in X if "id" in y] for n, X in S.items()}})
         f = Path(__file__).parent / "results/disjoint.json"; f.write_text(json.dumps({"k": K, "split_step": B0, "merge_step": B1, "end": END, "joint": ref, "exps": rows}, indent=1))
         v = lambda d: "" if not d else f"{d['val']:.4f}"; g = lambda d: "" if not d else f"{d['val'] - ref['end']['val']:+.4f}"
         print("| experiment | merged, 20B | annealed, 22.2B | behind joint | what |\n|---|---|---|---|---|"); print(f"| joint EMO mix20 | {v(ref['pre'])} | {v(ref['end'])} | | the target |")
