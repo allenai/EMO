@@ -238,7 +238,7 @@ def main():
         J = json.loads(SP.STATE.read_text()); ref = {"pre": ce(J, TARGET, B1), "end": ce(J, TARGET, END)}; rows = []
         for x in EXPS:
             S = state(x["tag"]); d = f"dj_{x['tag']}_dec"
-            rows.append({**{k: v for k, v in x.items() if k != "src"}, "src": bool(x["src"]), "pre": ce(S, d, B1), "end": ce(S, d, END), "jobs": {n: [y["id"] for y in X if "id" in y] for n, X in S.items()}})
+            rows.append({**{k: v for k, v in x.items() if k != "src"}, "src": bool(x["src"]), "pre": ce(S, d, B1), "end": ce(S, d, END), "t": next((y.get("since") or y.get("created") for y in S.get(d, []) if str(END) in y.get("ce", {})), None), "jobs": {n: [y["id"] for y in X if "id" in y] for n, X in S.items()}})
         f = Path(__file__).parent / "results/disjoint.json"; f.write_text(json.dumps({"k": K, "split_step": B0, "merge_step": B1, "end": END, "joint": ref, "exps": rows}, indent=1))
         v = lambda d: "" if not d else f"{d['val']:.4f}"; g = lambda d: "" if not d else f"{d['val'] - ref['end']['val']:+.4f}"
         print("| experiment | merged, 20B | annealed, 22.2B | behind joint | what |\n|---|---|---|---|---|"); print(f"| joint EMO mix20 | {v(ref['pre'])} | {v(ref['end'])} | | the target |")
