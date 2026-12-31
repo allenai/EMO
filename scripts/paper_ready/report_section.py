@@ -66,8 +66,8 @@ esc = lambda x: str(x).replace("&", "&amp;").replace('"', "&quot;").replace("<",
 
 def hbar(rows, ref, ref_label, title, x_label, W=760, label_w=330):
     """Horizontal lollipops from a reference value: rows of (label, value, colour). Lower is better; the value is printed at the dot."""
-    vals = [v for _, v, _ in rows if v is not None] + [ref]; lo, hi = min(vals), max(vals); pad = 0.08 * (hi - lo); lo -= pad; hi += 2.2 * pad
-    rh, top = 26, 30; H = top + rh * len(rows) + 40; pw = W - label_w - 20; X = lambda v: label_w + (v - lo) / (hi - lo) * pw
+    vals = [v for _, v, _ in rows if v is not None] + [ref]; lo, hi = min(vals), max(vals); pad = 0.08 * (hi - lo); lo -= pad; hi += pad
+    rh, top = 26, 30; H = top + rh * len(rows) + 40; pw = W - label_w - 130; X = lambda v: label_w + (v - lo) / (hi - lo) * pw
     o = [f'<div class="pr-fig"><svg viewBox="0 0 {W} {H}" width="{W}" role="img" aria-label="{esc(title)}"><text x="{label_w}" y="14" font-size="13" font-weight="600" fill="{INK}">{esc(title)}</text>']
     o.append(f'<line x1="{X(ref):.1f}" y1="{top - 6}" x2="{X(ref):.1f}" y2="{top + rh * len(rows)}" stroke="{MUTED}" stroke-dasharray="4 3"/><text x="{X(ref) + 4:.1f}" y="{top + rh * len(rows) + 14}" font-size="11" fill="{MUTED}">{esc(ref_label)} {ref:.4f}</text>')
     for i, (lab, v, col) in enumerate(rows):
