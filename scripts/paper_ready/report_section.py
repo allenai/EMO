@@ -106,7 +106,7 @@ def timeline(pts, refs, marks, title, W=1120, H=430, ylo=2.30, yhi=2.40, letters
         else: o.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4.5" fill="{col}" fill-opacity=".55" stroke="#fff" stroke-width="1" data-tip="{tip}"/>')
     lx = x0
     for _, lab, col in dict.fromkeys(p["kind"] for p in pts): o.append(f'<circle cx="{lx + 5}" cy="{H - 30}" r="5" fill="{col}"/><text x="{lx + 15}" y="{H - 26}" font-size="12" fill="{INK}">{esc(lab)}</text>'); lx += 30 + 6.4 * len(lab)
-    o.append(f'<line x1="{lx}" y1="{H - 30}" x2="{lx + 22}" y2="{H - 30}" stroke="#257de0" stroke-width="2"/><text x="{lx + 28}" y="{H - 26}" font-size="12" fill="{INK}">best so far (numbers and letters: see table)</text>')
+    o.append(f'<line x1="{lx}" y1="{H - 30}" x2="{lx + 22}" y2="{H - 30}" stroke="#257de0" stroke-width="2"/><text x="{lx + 28}" y="{H - 26}" font-size="12" fill="{INK}">best so far (numbered: see table)</text>')
     o.append(f'<text x="{x0 + pw / 2}" y="{H - 6}" font-size="11" text-anchor="middle" fill="{MUTED}">when the experiment finished (2026); hover a dot for the run</text>'
              f'<text transform="translate(12 {y0 + ph / 2}) rotate(-90)" font-size="11" text-anchor="middle" fill="{MUTED}">held-out CE after the anneal (lower is better)</text></svg></div>')
     return "".join(o)
@@ -246,7 +246,7 @@ def loop_card(card, table, line_chart):
         ctl = [("soup", "A", ("0%: nothing cut, 4 full copies", "EMO pools", "never (one merge at 20B)", "4.5e-4", "")), ("soup_r4", "B", ("0%: nothing cut, 4 full copies", "EMO pools", "every 2.5B tokens (4 merges)", "4.5e-4", "")),
                ("soup_r4_no_emo", "C", ("0%: nothing cut, 4 full copies", "standard top-k", "every 2.5B tokens (4 merges)", "4.5e-4", "")),
                ("joint_bs256", "D", ("0%: nothing cut", "EMO pools", "every step (= joint training at batch 256)", "4.5e-4", "")), ("joint_bs256_lr9e-4", "E", ("0%: nothing cut", "EMO pools", "every step (= joint training at batch 256)", "9e-4", ""))]
-        letters = {i: l for i, p in enumerate(pts) for t, l, _ in ctl if p["name"] == t}
+        letters = {}   # the nothing-cut controls stay plain grey dots (hover names them)
         body += timeline(pts, [(jv, "joint baseline"), (b256, "joint, LR 9e-4, batch 256")], marks, f"All {len(pts)} experiments in the order they finished: CE AFTER the anneal (held-out tuning set)", letters=letters)
         body += "<p style='font-size:12px;color:#666'>Triangles at the top are runs above 2.40. Orange runs give each group more data than its quarter, so they are not counted as a best.</p>"
         rows = []; prev = None
@@ -254,7 +254,7 @@ def loop_card(card, table, line_chart):
             c = cfg.get(pts[i]["name"]); cells = [pts[i]["name"]] if c is None else [x or "&ndash;" if prev is None or x == prev[j] else f"<b style='background:#dbeafe;padding:1px 4px;border-radius:3px'>{x or 'none (dropped)'}</b>" for j, x in enumerate(c)]
             rows.append([str(k), f"{pts[i]['v']:.4f}"] + cells); prev = c or prev
         body += ("<p><b>The numbered runs: the full recipe of each new best.</b> A highlighted cell is what changed from the best before it; a change is carried forward only if the later rows still show it. "
-                 "In the 10B to 20B phase each group takes 4,769 steps, so a sync every 16 steps is about 300 syncs. <b>A to E are controls with nothing cut</b> (grey letters in the chart): they show what training apart costs before any expert is made private.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows + [[l, f"{end(t):.4f}"] + [x or "&ndash;" for x in c] for t, l, c in ctl if end(t) is not None] + [["joint", f"{jv:.4f}", "joint baseline, batch 64", "EMO pools", "&ndash;", "4.5e-4", "&ndash;"]]))
+                 "In the 10B to 20B phase each group takes 4,769 steps, so a sync every 16 steps is about 300 syncs.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows))
     # how much can be private
     lay = [(33.3, L.format("w3_")), (46.7, L.format("w2_")), (50.0, L.format("sh256_")), (66.7, L.format("w3inv_")), (75.0, L.format("sh128_")), (100.0, L.format(""))]; lay = [r for r in lay if end(r[1]) is not None]; xs = [x for x, _ in lay]
     body += line_chart(xs, [{"name": "disjoint, sync every 16 steps", "y": [end(t) for _, t in lay], "color": blue}, {"name": "joint baseline", "y": [jv] * len(xs), "const": True, "dashed": True, "color": "#667085"},
