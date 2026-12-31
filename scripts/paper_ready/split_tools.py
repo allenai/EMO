@@ -72,9 +72,52 @@ def write(sd, src, out, step, ranks=64, batch_tokens=BATCH_TOKENS):
     return d
 
 
+def capped(score, weight, cap):
+    """Give every row to its best column that still has room (rows with the clearest preference choose first). score (n, k), weight (n,), cap (k,)."""
+    top2 = score.topk(2, dim=1).values; order = (top2[:, 0] - top2[:, 1]).argsort(descending=True); out = torch.full((len(score),), -1, dtype=torch.long); used = torch.zeros(score.shape[1])
+    for i in order.tolist():
+        for g in score[i].argsort(descending=True).tolist():
+            if used[g] + weight[i] <= cap[g] + 1e-9: out[i] = g; used[g] += weight[i]; break
+        if out[i] < 0: g = int((cap - used).argmax()); out[i] = g; used[g] += weight[i]
+    return out
+
+
+def usage_partition(folder, k, seed, iters=12, min_len=64, max_docs=20000):
+    """Co-cluster documents and experts from the per-document router usage written by tiny275m.py OLMOE3_DUMP_USAGE: k document groups of about equal
+    token count, and in every MoE layer k expert groups of equal size, group g of every layer being the experts that the documents of group g use most.
+    Alternates the two assignments. Prints how much of a document's router probability lies inside its group (a random cut gives 1/k)."""
+    files = sorted(Path(folder).glob("rank*.pt")); assert files, f"no rank*.pt in {folder}"; D = [torch.load(f, weights_only=True) for f in files]
+    n = torch.cat([d["len"] for d in D]).float(); keep = n >= min_len; layers = sorted(D[0]["usage"]); assert layers == list(MOE_LAYERS), layers
+    if int(keep.sum()) > max_docs: keep &= torch.rand(len(keep), generator=torch.Generator().manual_seed(seed)) < max_docs / int(keep.sum())
+    n = n[keep]
+    P = torch.stack([torch.cat([d["usage"][l] for d in D]).float()[keep] for l in layers]); P = P / P.sum(-1, keepdim=True).clamp(min=1e-9)   # (layers, docs, experts)
+    nd = P.shape[1]; print(f"{len(files)} files, {int(keep.numel())} documents, {nd} of at least {min_len} tokens ({int(n.sum())} tokens, median {n.median().item():.0f})")
+    gen = torch.Generator().manual_seed(seed); w = n / n.sum(); capd = torch.full((k,), 1.0 / k + 0.01); cape = torch.full((k,), float(E // k)); one = torch.ones(E)
+    best = None
+    for start in range(4):   # a few random starts; keep the one with the most usage inside the groups
+        z = torch.randint(k, (nd,), generator=gen)
+        for it in range(iters):
+            A = torch.stack([(P * (w * (z == g))[None, :, None]).sum(1) for g in range(k)], 1)                 # (layers, k, experts): usage of each expert by each document group
+            own = torch.stack([capped((A[i] / A[i].sum(0, keepdim=True).clamp(min=1e-12)).t(), one, cape) for i in range(len(layers))])   # (layers, experts) -> group
+            M = torch.stack([(own == g).float() for g in range(k)], -1)                                         # (layers, experts, k)
+            S = torch.einsum("lde,leg->dg", P, M) / len(layers)                                                 # (docs, k): share of the document's usage inside each group
+            z = capped(S, w, capd); inside = float((S[torch.arange(nd), z] * w).sum())
+        print(f"start {start}: usage inside the document's group {inside:.4f} (random cut: {1 / k:.4f})")
+        if best is None or inside > best[0]: best = (inside, z.clone(), own.clone(), M.clone(), S.clone())
+    inside, z, own, M, S = best; per_layer = torch.einsum("lde,leg->ldg", P, M)                                 # (layers, docs, k)
+    lead = per_layer[0].argmax(-1); free = S.argmax(-1); sh = lambda a: [round(float(w[a == g].sum()), 3) for g in range(k)]
+    stats = {"docs": nd, "inside": round(inside, 4), "inside_per_layer": [round(float((per_layer[i][torch.arange(nd), z] * w).sum()), 4) for i in range(len(layers))],
+             "inside_if_group_chosen_in_first_layer": round(float((S[torch.arange(nd), lead] * w).sum()), 4), "first_layer_agrees": round(float(((lead == z).float() * w).sum()), 4),
+             "token_share_balanced": sh(z), "token_share_free_choice": sh(free), "token_share_first_layer_choice": sh(lead),
+             "inside_long_docs": round(float((S[torch.arange(nd), z] * w)[n >= 1024].sum() / w[n >= 1024].sum().clamp(min=1e-9)), 4)}
+    print(json.dumps(stats, indent=1))
+    return {str(l): [sorted((own[i] == g).nonzero().flatten().tolist()) for g in range(k)] for i, l in enumerate(layers)}, stats
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("cmd", choices=["partition", "slice", "merge", "pin"])
     ap.add_argument("--k", type=int, default=4); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--usage", type=Path, help="partition: folder written by tiny275m.py OLMOE3_DUMP_USAGE; the experts are cut into groups used by the same documents instead of at random")
     ap.add_argument("--whole", default="", help="partition: comma list of MoE layers kept whole (every group holds all their experts; merge averages them like any shared tensor)")
     ap.add_argument("--src", type=Path, action="append"); ap.add_argument("--groups", type=Path); ap.add_argument("--group", type=int); ap.add_argument("--step", type=int)
     ap.add_argument("--batch-seqs", type=int, default=64, help="slice: the batch (sequences) of the run that will load this slice; --step counts batches of that size")
@@ -85,6 +128,10 @@ def main():
     ap.add_argument("--own-scale", type=float, default=1.0, help="merge --own: every owned expert row becomes base + s * (owner - base) (needs --base); 1 is the owner's row. Adam state is the owner's")
     ap.add_argument("--same-as", type=Path, help="merge: fail unless every model tensor equals this checkpoint's (merging untouched slices must give back the model)")
     a = ap.parse_args(); torch.set_num_threads(8)
+    if a.cmd == "partition" and a.usage:
+        G, stats = usage_partition(a.usage, a.k, a.seed)
+        a.out.parent.mkdir(parents=True, exist_ok=True); a.out.write_text(json.dumps({"k": a.k, "seed": a.seed, "num_experts": E, "whole": [], "usage": str(a.usage), "stats": stats, "groups": G}))
+        print(f"wrote {a.out}: {a.k} groups of {E // a.k} experts per layer, cut by document usage"); return
     if a.cmd == "partition":
         rng = np.random.default_rng(a.seed); assert E % a.k == 0
         whole = sorted(int(x) for x in a.whole.split(",") if x); assert set(whole) <= set(MOE_LAYERS), whole

@@ -178,14 +178,26 @@ class HeldoutCE(Callback):
         tm, dev, rank, world = self.trainer.train_module, get_default_device(), get_rank(), get_world_size()
         if LOCAL_SGD: lsgd_sync(tm, self.step, "before an evaluation")   # the score is that of the averaged model, on every rank
         res = {"step": self.step, "tokens": self.trainer.global_train_tokens_seen, "lr": LR, "decay_steps": DECAY, "final_step": STEPS}
+        dump = DUMP_USAGE and not DU["len"]
+        if dump:
+            from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+            R = {int(re.search(r"blocks\.(\d+)\.", n).group(1)): m for n, m in tm.model.named_modules() if isinstance(m, EmoRouterV2)}; assert len(R) == N_LAYERS - 1, len(R)
+            for l, m in R.items(): m._du_layer = l; m._du_leader = l == min(R)
         for name, path in self.paths.items():
             toks = np.load(path)["tokens"][rank::world]; s = torch.zeros(2, dtype=torch.float64, device=dev)
             for i in range(0, math.ceil(8000 / world), self.batch_size):
                 # every rank runs the same number of forwards (the global load-balancing counts are all-reduced): short ranks repeat a batch, unscored
                 own = i < len(toks); b = {"input_ids": torch.from_numpy(toks[i if own else 0 : (i if own else 0) + self.batch_size].astype(np.int64)).to(dev)}
+                DU["on"] = bool(dump and name == "val" and own and i < 400)
                 with torch.no_grad():
                     labels = get_labels(b); ce = tm.eval_batch(b, labels=labels).ce_loss
+                DU["on"] = False
                 if own: m = labels.ne(-100); s += torch.stack([ce.double().view_as(labels)[m].sum(), m.double().sum()])
+            if dump and name == "val":
+                U = {l: torch.cat(v) for l, v in DU["rows"].items()}; n = torch.cat(DU["len"]); DU["rows"] = {}
+                assert len(U) == N_LAYERS - 1 and all(u.shape == (len(n), NUM_EXPERTS) for u in U.values()), ({l: u.shape for l, u in U.items()}, n.shape)
+                Path(DUMP_USAGE).mkdir(parents=True, exist_ok=True); torch.save({"usage": U, "len": n}, f"{DUMP_USAGE}/rank{rank}.pt")
+                log.info(f"DUMP_USAGE: rank {rank} wrote {len(n)} documents ({int(n.sum())} tokens, median length {n.median().item():.0f}) x {len(U)} layers to {DUMP_USAGE}/rank{rank}.pt")
             if world > 1: dist.all_reduce(s)
             res[name] = (s[0] / s[1]).item(); res[name + "_tokens"] = int(s[1].item())
             self.trainer.record_metric(f"eval/heldout/{name} CE", res[name])
@@ -377,6 +389,40 @@ def install_docgroups() -> None:
 if DOCGROUPS:
     assert EMO and not GROUPS, "OLMOE3_DOCGROUPS needs EMO routing and excludes OLMOE3_GROUPS"
     install_docgroups()
+
+
+# OLMOE3_DUMP_USAGE=<dir>: during the held-out evaluation on the tuning set, every EMO router records, for each document of the first 400 sequences of
+# this rank, the router probability summed over the document's tokens, per expert (and the document's length). One file per rank; read by
+# split_tools.py partition --usage, which cuts the experts into groups that the same documents use. Meant for a run that only scores a checkpoint.
+DUMP_USAGE = env("OLMOE3_DUMP_USAGE") or None
+DU = {"on": False, "seg": None, "rows": {}, "len": []}
+
+
+def install_dump_usage() -> None:
+    import olmo_core.ops.moe as ops_mod
+    from olmo_core.nn.moe.v2.emo_router import EmoRouterV2
+    logits0, forward0 = EmoRouterV2.get_expert_logits, EmoRouterV2.forward
+
+    def forward(self, *args, **kwargs):
+        DU["seg"] = kwargs.get("segment_ids")
+        return forward0(self, *args, **kwargs)
+
+    def get_expert_logits(self, x):
+        out = logits0(self, x)
+        if DU["on"] and not self.training:
+            with torch.no_grad():
+                seg = DU["seg"]; assert seg is not None and out.dim() == 3 and seg.shape == out.shape[:2], (None if seg is None else seg.shape, out.shape)
+                first = torch.ones_like(seg, dtype=torch.bool); first[:, 1:] = seg[:, 1:] != seg[:, :-1]   # a document's first token carries the document's sum
+                DU["rows"].setdefault(self._du_layer, []).append(ops_mod.doc_sum_scatter(out.float().softmax(dim=-1), seg)[first].half().cpu())
+                if self._du_leader: DU["len"].append(ops_mod.doc_sum_scatter(torch.ones_like(out[..., :1], dtype=torch.float32), seg)[first].flatten().cpu())
+        return out
+
+    EmoRouterV2.get_expert_logits = get_expert_logits; EmoRouterV2.forward = forward
+
+
+if DUMP_USAGE:
+    assert EMO and not GROUPS and not DOCGROUPS, "OLMOE3_DUMP_USAGE wants the plain EMO model"
+    install_dump_usage()
 
 
 # OLMOE3_LOCAL_SGD: this rank's process groups and place in them, the row weights of the expert tensors that are copied from their owners ("rows", set
