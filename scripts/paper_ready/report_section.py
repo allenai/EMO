@@ -226,13 +226,15 @@ def loop_card(card, table, line_chart):
             "<li><b>The result depends on how many experts are private to one group:</b> level with the baseline at about half, 0.035 behind when all are private.</li>"
             f"<li><b>The baseline is probably under-tuned for this length:</b> its LR (4.5e-4) was chosen for 130B. A joint run at LR 9e-4 (and batch 256) reaches {b256:.4f}; against that, the best disjoint run is {end(L.format('w3_')) - b256:.3f} behind.</li></ul>")
     # the timeline: every finished experiment
-    K = {"split": ("split", "disjoint, partitioned data", blue), "more": ("more", "disjoint, more data than joint", orange), "ref": ("ref", "joint control or synced every step", grey)}
-    kind = lambda x: K["ref"] if x["tag"].startswith(("joint_", "probe_joint")) or x["tag"] == "noop" or x.get("docgrp") or (x.get("grp") and not x.get("lsgd")) else K["more"] if (x.get("more") or 1) > 1 else K["split"]
+    K = {"split": ("split", "disjoint, partitioned data", blue), "more": ("more", "disjoint, more data than joint", orange), "ref": ("ref", "control: joint, synced every step, or nothing private", grey)}
+    kind = lambda x: K["ref"] if x["tag"].startswith(("joint_", "probe_joint")) or x["tag"] == "noop" or x.get("docgrp") or (x.get("grp") and not x.get("lsgd")) or x["tag"].startswith("soup") else K["more"] if (x.get("more") or 1) > 1 else K["split"]
     pts = sorted(({"t": dt.datetime.fromisoformat(x["t"].replace("Z", "+00:00")), "v": v(x["end"]), "kind": kind(x), "name": x["tag"], "tip": x["note"]} for x in P["exps"] if x["end"] and x.get("t")), key=lambda p: p["t"])
     # each record run's full recipe: (private experts, routing in the groups, sync, group LR, other)
-    cfg = {"m_s2_lr2.25e-4": ("100% (all 15 layers cut)", "EMO pools", "never (one merge at 20B)", "2.25e-4", "merged update doubled"), "soup": ("0% (4 full copies)", "EMO pools", "never (one merge at 20B)", "4.5e-4", ""),
-           "soup_r4": ("0% (4 full copies)", "EMO pools", "every 2.5B tokens", "4.5e-4", ""), "w2_r4_no_emo": ("47% (7 layers cut)", "standard top-k", "every 2.5B tokens", "4.5e-4", ""),
-           "w3_r4_no_emo": ("33% (5 layers cut)", "standard top-k", "every 2.5B tokens", "4.5e-4", ""), "soup_r4_no_emo": ("0% (4 full copies)", "standard top-k", "every 2.5B tokens", "4.5e-4", ""),
+    cfg = {"m_s2_lr2.25e-4": ("100% (all 15 layers cut)", "EMO pools", "never (one merge at 20B)", "2.25e-4", "at the merge, shared weights move 2x the averaged update (sub-models reused from section 4)"),
+           "no_mix": ("100% (all 15 layers cut)", "EMO pools, without the 20% random pools", "never (one merge at 20B)", "4.5e-4", ""),
+           "w3_r4_no_emo_lr9e-4": ("33% (5 layers cut)", "standard top-k", "every 2.5B tokens (4 merges)", "9e-4", ""),
+           "no_emo": ("100% (all 15 layers cut)", "standard top-k", "never (one merge at 20B)", "4.5e-4", ""), "w2_r4": ("47% (7 layers cut)", "EMO pools", "every 2.5B tokens (4 merges)", "4.5e-4", ""),
+           "w2_r4_no_emo": ("47% (7 layers cut)", "standard top-k", "every 2.5B tokens (4 merges)", "4.5e-4", ""), "w3_r4_no_emo": ("33% (5 layers cut)", "standard top-k", "every 2.5B tokens (4 merges)", "4.5e-4", ""),
            "lsgd16_w3_no_emo": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "4.5e-4", ""), "lsgd16_w3_no_emo_lr9e-4": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "9e-4", ""),
            "lsgd16_w3_no_emo_lr1.8e-3": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "1.8e-3", ""), "lsgd16m0.5_w3_no_emo_lr9e-4": ("33% (5 layers cut)", "standard top-k", "every 16 steps", "9e-4", "slow momentum 0.5 across syncs"),
            L.format("w3_"): ("33% (5 layers cut)", "standard top-k", "every 16 steps", "9e-4", "slow momentum 0.5, on shared weights only")}
@@ -244,10 +246,10 @@ def loop_card(card, table, line_chart):
         body += "<p style='font-size:12px;color:#666'>Triangles at the top are runs above 2.40. Orange runs give each group more data than its quarter, so they are not counted as a best.</p>"
         rows = []; prev = None
         for i, k in marks.items():
-            c = cfg.get(pts[i]["name"]); cells = [pts[i]["name"]] if c is None else [x or "&ndash;" if prev is None or x == prev[j] else f"<b style='background:#dbeafe;padding:1px 4px;border-radius:3px'>{x or 'removed'}</b>" for j, x in enumerate(c)]
+            c = cfg.get(pts[i]["name"]); cells = [pts[i]["name"]] if c is None else [x or "&ndash;" if prev is None or x == prev[j] else f"<b style='background:#dbeafe;padding:1px 4px;border-radius:3px'>{x or 'none (dropped)'}</b>" for j, x in enumerate(c)]
             rows.append([str(k), f"{pts[i]['v']:.4f}"] + cells); prev = c or prev
-        body += ("<p><b>The numbered runs: the full recipe of each new best.</b> A highlighted cell is what changed from the best before it. The runs are not strictly cumulative: each new best is a complete recipe, "
-                 "and a change is carried forward only if the later rows still show it.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows))
+        body += ("<p><b>The numbered runs: the full recipe of each new best.</b> A highlighted cell is what changed from the best before it; a change is carried forward only if the later rows still show it. "
+                 "In the 10B to 20B phase each group takes 4,769 steps, so a sync every 16 steps is about 300 syncs.</p>" + table(["#", "CE after the anneal", "experts private to one group", "routing inside the groups", "groups synced", "LR in the groups", "other"], rows))
     # how much can be private
     lay = [(33.3, L.format("w3_")), (46.7, L.format("w2_")), (50.0, L.format("sh256_")), (66.7, L.format("w3inv_")), (75.0, L.format("sh128_")), (100.0, L.format(""))]; lay = [r for r in lay if end(r[1]) is not None]; xs = [x for x, _ in lay]
     body += line_chart(xs, [{"name": "disjoint, sync every 16 steps", "y": [end(t) for _, t in lay], "color": blue}, {"name": "joint baseline", "y": [jv] * len(xs), "const": True, "dashed": True, "color": "#667085"},
