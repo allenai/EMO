@@ -4213,8 +4213,14 @@
    "note": "the cut spread over ALL 15 layers instead of whole layers: in every layer 128 experts are shared by the 4 groups and each group owns 96 (75% of experts owned; 10 of 15 layers cut = 67%: 2.3336; all cut: 2.3581). A token then always has 224 of 512 experts to choose from",
    "tag": "lsgd16m0.5o0.5_sh128_no_emo_lr9e-4",
    "src": false,
-   "pre": null,
-   "end": null,
+   "pre": {
+    "val": 2.4539282815901085,
+    "report": 2.402912097452581
+   },
+   "end": {
+    "val": 2.337983347758144,
+    "report": 2.2863652649015385
+   },
    "jobs": {
     "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_r0_sub0": [
@@ -4223,7 +4229,8 @@
     "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_merge38147": [],
     "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_dec": [
      "01MB5F29XD9KP51PDD0NRK9ES5"
-    ]
+    ],
+    "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_clean": []
    }
   },
   {
