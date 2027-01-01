@@ -67,6 +67,8 @@ SW = dict(joint_bs=256, grp=True, lsgd=477, whole="1,3,5,7,9,11,13,15", env={"OL
 EXPS = [
     # --- 2026-12-31: group-LR sweep for the 130B run, built like lr_sweep.py. Fixed recipe: 7 of 15 MoE layers cut (47% of experts private), 4 groups synced every 477 steps (1B tokens), standard routing,
     # slow momentum 0.5 on shared weights only. One run per LR from the 10B model to 50B; merged at 20B / 30B / 50B (steps on sync boundaries) and each merge annealed from 4.5e-4 over the last 10% (to 22.2B / 33.3B / 55.6B).
+    dict(tag="sw477_w2_lr1.7e-3_130b", lr="1.7e-3", b1=223160, keepall=True, **{**SW, "env": {**SW["env"], "OLMOE3_EVAL_STEPS": "9540,14310,23850,33390,47700"}}, dec_env={"OLMOE3_KEEP_FINAL": 1},
+         note="the 130B run of the sweep recipe (47% private, sync every 1B tokens) at the group LR the sweep extrapolates to: best LR 6.7e-4 / 9.1e-4 / 1.08e-3 at 22B / 33B / 56B, a line in log-log gives 1.7e-3 at 130B"),
     *[dict(tag=f"sw477_w2_lr{lr}", lr=lr, b1=95400, mids=(38160, 57240), **SW, note=f"group-LR sweep: 47% private, sync every 1B tokens, group LR {lr}; budgets 22.2B / 33.3B / 55.6B") for lr in ("3.2e-4", "4.5e-4", "6.4e-4", "9e-4", "1.3e-3")],
     dict(tag="m_s2_lr4.5e-4", src=OLD("4.5e-4"), merge="--base {base} --shared-scale 2", note="old 4.5e-4 sub-models; shared weights = base + 2 x mean update"),
     dict(tag="m_s4_lr4.5e-4", src=OLD("4.5e-4"), merge="--base {base} --shared-scale 4", note="same, 4 x (the sum of the four updates)"),
