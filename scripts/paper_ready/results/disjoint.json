@@ -15,6 +15,537 @@
  },
  "exps": [
   {
+   "lr": "1.7e-3",
+   "dec_lr": "4.5e-4",
+   "whole": "1,3,5,7,9,11,13,15",
+   "rounds": 1,
+   "joint_bs": 256,
+   "grp": true,
+   "lsgd": 477,
+   "shared": 0,
+   "docgrp": false,
+   "scratch": false,
+   "own": false,
+   "cut_opts": "",
+   "start": null,
+   "more": 1,
+   "bs": 64,
+   "nodes": 0,
+   "sub_nodes": 0,
+   "redraw": false,
+   "merge": "",
+   "env": {
+    "OLMOE3_GROUPS_FULLPOOL": 1,
+    "OLMOE3_LSGD_MOM": "0.5,1",
+    "OLMOE3_LSGD_OWNED": "0.5",
+    "OLMOE3_EMO_RANDOM_FRAC": "0",
+    "OLMOE3_EPHEMERAL": 954,
+    "_MIN_RUNTIME": "8h",
+    "OLMOE3_EVAL_STEPS": "9540,14310,23850,33390,47700"
+   },
+   "dec_env": {
+    "OLMOE3_KEEP_FINAL": 1
+   },
+   "b1": 223160,
+   "mids": [],
+   "keepall": true,
+   "keep": false,
+   "note": "the 130B run of the sweep recipe (47% private, sync every 1B tokens) at the group LR the sweep extrapolates to: best LR 6.7e-4 / 9.1e-4 / 1.08e-3 at 22B / 33B / 56B, a line in log-log gives 1.7e-3 at 130B",
+   "tag": "sw477_w2_lr1.7e-3_130b",
+   "src": false,
+   "pre": {
+    "val": 2.3095450833017486,
+    "report": 2.2577323051299762
+   },
+   "end": {
+    "val": 2.1673585076793187,
+    "report": 2.1154910967200986
+   },
+   "t": "2027-01-01T15:36:45Z",
+   "budgets": {},
+   "jobs": {
+    "dj_sw477_w2_lr1.7e-3_130b_cut0": [],
+    "dj_sw477_w2_lr1.7e-3_130b_r0_sub0": [
+     "01MB7TWDJH9JQWF97G2B4FFJXH"
+    ],
+    "dj_sw477_w2_lr1.7e-3_130b_merge223160": [],
+    "dj_sw477_w2_lr1.7e-3_130b_dec": [
+     "01MB8P1D3Z24MX9XRMKBF3XWMC"
+    ],
+    "dj_sw477_w2_lr1.7e-3_130b_clean": []
+   }
+  },
+  {
+   "lr": "3.2e-4",
+   "dec_lr": "4.5e-4",
+   "whole": "1,3,5,7,9,11,13,15",
+   "rounds": 1,
+   "joint_bs": 256,
+   "grp": true,
+   "lsgd": 477,
+   "shared": 0,
+   "docgrp": false,
+   "scratch": false,
+   "own": false,
+   "cut_opts": "",
+   "start": null,
+   "more": 1,
+   "bs": 64,
+   "nodes": 0,
+   "sub_nodes": 0,
+   "redraw": false,
+   "merge": "",
+   "env": {
+    "OLMOE3_GROUPS_FULLPOOL": 1,
+    "OLMOE3_LSGD_MOM": "0.5,1",
+    "OLMOE3_LSGD_OWNED": "0.5",
+    "OLMOE3_EMO_RANDOM_FRAC": "0",
+    "OLMOE3_EPHEMERAL": 954,
+    "_MIN_RUNTIME": "8h"
+   },
+   "dec_env": {},
+   "b1": 95400,
+   "mids": [
+    38160,
+    57240
+   ],
+   "keepall": false,
+   "keep": false,
+   "note": "group-LR sweep: 47% private, sync every 1B tokens, group LR 3.2e-4; budgets 22.2B / 33.3B / 55.6B",
+   "tag": "sw477_w2_lr3.2e-4",
+   "src": false,
+   "pre": {
+    "val": 2.287612305017335,
+    "report": 2.2365254219265034
+   },
+   "end": {
+    "val": 2.269808003586875,
+    "report": 2.2180943221193923
+   },
+   "t": "2027-01-01T00:42:00Z",
+   "budgets": {
+    "38160": {
+     "pre": {
+      "val": 2.3600045132861376,
+      "report": 2.308593091993662
+     },
+     "end": {
+      "val": 2.3466150839896147,
+      "report": 2.294734660429401
+     }
+    },
+    "57240": {
+     "pre": {
+      "val": 2.326256386408426,
+      "report": 2.2748434246767264
+     },
+     "end": {
+      "val": 2.3131382092933737,
+      "report": 2.261454701830871
+     }
+    }
+   },
+   "jobs": {
+    "dj_sw477_w2_lr3.2e-4_cut0": [],
+    "dj_sw477_w2_lr3.2e-4_r0_sub0": [
+     "01MB613RKKHMDJ479PR2VTVDSW",
+     "01MB6D49HDE6PEP5PEBR5M5WAR",
+     "01MB6KS1GXE521Q5131SNEG17J",
+     "01MB6RBJTV1A9A3TF4R7FSX76K",
+     "01MB6VTNT8J6T75KMHS8MZ6031"
+    ],
+    "dj_sw477_w2_lr3.2e-4_merge95400": [],
+    "dj_sw477_w2_lr3.2e-4_merge38160": [],
+    "dj_sw477_w2_lr3.2e-4_merge57240": [],
+    "dj_sw477_w2_lr3.2e-4_dec": [
+     "01MB77BZRX11JV1JDS9XQ9H7RD"
+    ],
+    "dj_sw477_w2_lr3.2e-4_dec38160": [
+     "01MB77C6ZXX45BRA7ZVRGQMZC9"
+    ],
+    "dj_sw477_w2_lr3.2e-4_dec57240": [
+     "01MB77CFVQSZAV5P5JJZAEAND6"
+    ],
+    "dj_sw477_w2_lr3.2e-4_clean": []
+   }
+  },
+  {
+   "lr": "4.5e-4",
+   "dec_lr": "4.5e-4",
+   "whole": "1,3,5,7,9,11,13,15",
+   "rounds": 1,
+   "joint_bs": 256,
+   "grp": true,
+   "lsgd": 477,
+   "shared": 0,
+   "docgrp": false,
+   "scratch": false,
+   "own": false,
+   "cut_opts": "",
+   "start": null,
+   "more": 1,
+   "bs": 64,
+   "nodes": 0,
+   "sub_nodes": 0,
+   "redraw": false,
+   "merge": "",
+   "env": {
+    "OLMOE3_GROUPS_FULLPOOL": 1,
+    "OLMOE3_LSGD_MOM": "0.5,1",
+    "OLMOE3_LSGD_OWNED": "0.5",
+    "OLMOE3_EMO_RANDOM_FRAC": "0",
+    "OLMOE3_EPHEMERAL": 954,
+    "_MIN_RUNTIME": "8h"
+   },
+   "dec_env": {},
+   "b1": 95400,
+   "mids": [
+    38160,
+    57240
+   ],
+   "keepall": false,
+   "keep": false,
+   "note": "group-LR sweep: 47% private, sync every 1B tokens, group LR 4.5e-4; budgets 22.2B / 33.3B / 55.6B",
+   "tag": "sw477_w2_lr4.5e-4",
+   "src": false,
+   "pre": {
+    "val": 2.2943222841362907,
+    "report": 2.243060961878087
+   },
+   "end": {
+    "val": 2.2560468163887486,
+    "report": 2.204391821110568
+   },
+   "t": "2027-01-01T04:49:01Z",
+   "budgets": {
+    "38160": {
+     "pre": {
+      "val": 2.3702723075838614,
+      "report": 2.3187803551142587
+     },
+     "end": {
+      "val": 2.3407583245565444,
+      "report": 2.2888607490601514
+     }
+    },
+    "57240": {
+     "pre": {
+      "val": 2.334334234367021,
+      "report": 2.2828123158499474
+     },
+     "end": {
+      "val": 2.3023148021398665,
+      "report": 2.2506222585093534
+     }
+    }
+   },
+   "jobs": {
+    "dj_sw477_w2_lr4.5e-4_cut0": [],
+    "dj_sw477_w2_lr4.5e-4_r0_sub0": [
+     "01MB616T7HGF6BMNSH5W0VPR9Q",
+     "01MB6H0TVR690A7YKTRG4M0KTX",
+     "01MB6N16A0CQHWP6E5K08MHK7H",
+     "01MB6SW9RXT08CA6SE20YZKW4Q",
+     "01MB6WX081GMZJYZAMDYYASB7F",
+     "01MB72JECH27634S95PTNAFV4E",
+     "01MB77KRJ11EXPVW2HZCEWP685"
+    ],
+    "dj_sw477_w2_lr4.5e-4_merge95400": [],
+    "dj_sw477_w2_lr4.5e-4_merge38160": [],
+    "dj_sw477_w2_lr4.5e-4_merge57240": [],
+    "dj_sw477_w2_lr4.5e-4_dec": [
+     "01MB7MZ8XC44VTCBDDXQCPFJYK"
+    ],
+    "dj_sw477_w2_lr4.5e-4_dec38160": [
+     "01MB7MZQ194CF3W7Q9RKKGAESN"
+    ],
+    "dj_sw477_w2_lr4.5e-4_dec57240": [
+     "01MB7MZYE5A1PY62JG00CYXMDM"
+    ],
+    "dj_sw477_w2_lr4.5e-4_clean": []
+   }
+  },
+  {
+   "lr": "6.4e-4",
+   "dec_lr": "4.5e-4",
+   "whole": "1,3,5,7,9,11,13,15",
+   "rounds": 1,
+   "joint_bs": 256,
+   "grp": true,
+   "lsgd": 477,
+   "shared": 0,
+   "docgrp": false,
+   "scratch": false,
+   "own": false,
+   "cut_opts": "",
+   "start": null,
+   "more": 1,
+   "bs": 64,
+   "nodes": 0,
+   "sub_nodes": 0,
+   "redraw": false,
+   "merge": "",
+   "env": {
+    "OLMOE3_GROUPS_FULLPOOL": 1,
+    "OLMOE3_LSGD_MOM": "0.5,1",
+    "OLMOE3_LSGD_OWNED": "0.5",
+    "OLMOE3_EMO_RANDOM_FRAC": "0",
+    "OLMOE3_EPHEMERAL": 954,
+    "_MIN_RUNTIME": "8h"
+   },
+   "dec_env": {},
+   "b1": 95400,
+   "mids": [
+    38160,
+    57240
+   ],
+   "keepall": false,
+   "keep": false,
+   "note": "group-LR sweep: 47% private, sync every 1B tokens, group LR 6.4e-4; budgets 22.2B / 33.3B / 55.6B",
+   "tag": "sw477_w2_lr6.4e-4",
+   "src": false,
+   "pre": {
+    "val": 2.305891955748496,
+    "report": 2.2546090795730676
+   },
+   "end": {
+    "val": 2.2457528008006467,
+    "report": 2.1940856675314317
+   },
+   "t": "2026-12-31T21:45:49Z",
+   "budgets": {
+    "38160": {
+     "pre": {
+      "val": 2.386015475381772,
+      "report": 2.3346230548856473
+     },
+     "end": {
+      "val": 2.3370336690307005,
+      "report": 2.285204060880466
+     }
+    },
+    "57240": {
+     "pre": {
+      "val": 2.3469992371313606,
+      "report": 2.2956596978589245
+     },
+     "end": {
+      "val": 2.2945279378052503,
+      "report": 2.2428344757655614
+     }
+    }
+   },
+   "jobs": {
+    "dj_sw477_w2_lr6.4e-4_cut0": [],
+    "dj_sw477_w2_lr6.4e-4_r0_sub0": [
+     "01MB6155N0CARRJ6C9A9YN0CG9",
+     "01MB6E53JEMTNDFJ3JKX2K9KWG"
+    ],
+    "dj_sw477_w2_lr6.4e-4_merge95400": [],
+    "dj_sw477_w2_lr6.4e-4_merge38160": [],
+    "dj_sw477_w2_lr6.4e-4_merge57240": [],
+    "dj_sw477_w2_lr6.4e-4_dec": [
+     "01MB6VB0KB99V05114V2ZDM0AV"
+    ],
+    "dj_sw477_w2_lr6.4e-4_dec38160": [
+     "01MB6VB7V7P8SE0BMRGKJ3HN5Y"
+    ],
+    "dj_sw477_w2_lr6.4e-4_dec57240": [
+     "01MB6VBFTEHNAHD1Q6DVN2RNSP"
+    ],
+    "dj_sw477_w2_lr6.4e-4_clean": []
+   }
+  },
+  {
+   "lr": "9e-4",
+   "dec_lr": "4.5e-4",
+   "whole": "1,3,5,7,9,11,13,15",
+   "rounds": 1,
+   "joint_bs": 256,
+   "grp": true,
+   "lsgd": 477,
+   "shared": 0,
+   "docgrp": false,
+   "scratch": false,
+   "own": false,
+   "cut_opts": "",
+   "start": null,
+   "more": 1,
+   "bs": 64,
+   "nodes": 0,
+   "sub_nodes": 0,
+   "redraw": false,
+   "merge": "",
+   "env": {
+    "OLMOE3_GROUPS_FULLPOOL": 1,
+    "OLMOE3_LSGD_MOM": "0.5,1",
+    "OLMOE3_LSGD_OWNED": "0.5",
+    "OLMOE3_EMO_RANDOM_FRAC": "0",
+    "OLMOE3_EPHEMERAL": 954,
+    "_MIN_RUNTIME": "8h"
+   },
+   "dec_env": {},
+   "b1": 95400,
+   "mids": [
+    38160,
+    57240
+   ],
+   "keepall": false,
+   "keep": false,
+   "note": "group-LR sweep: 47% private, sync every 1B tokens, group LR 9e-4; budgets 22.2B / 33.3B / 55.6B",
+   "tag": "sw477_w2_lr9e-4",
+   "src": false,
+   "pre": {
+    "val": 2.3219845157455317,
+    "report": 2.2706377939083553
+   },
+   "end": {
+    "val": 2.2405488658932575,
+    "report": 2.1889455881704
+   },
+   "t": "2026-12-31T23:28:37Z",
+   "budgets": {
+    "38160": {
+     "pre": {
+      "val": 2.407496226053413,
+      "report": 2.3562460433075314
+     },
+     "end": {
+      "val": 2.338858450050497,
+      "report": 2.28705143052265
+     }
+    },
+    "57240": {
+     "pre": {
+      "val": 2.3646766488863147,
+      "report": 2.313212790280649
+     },
+     "end": {
+      "val": 2.292228559523115,
+      "report": 2.2405109693443244
+     }
+    }
+   },
+   "jobs": {
+    "dj_sw477_w2_lr9e-4_cut0": [],
+    "dj_sw477_w2_lr9e-4_r0_sub0": [
+     "01MB615AZ6MWT5WJW0EGFZ7Y1E",
+     "01MB6G74VB2S1CZNA4GH7EDT1G",
+     "01MB6MT8CA21AD4N5WNYBX7BHA",
+     "01MB6S5DG8M92TN582Q7Y9VKB3"
+    ],
+    "dj_sw477_w2_lr9e-4_merge95400": [],
+    "dj_sw477_w2_lr9e-4_merge38160": [],
+    "dj_sw477_w2_lr9e-4_merge57240": [],
+    "dj_sw477_w2_lr9e-4_dec": [
+     "01MB71PGM272VKDPW99AS4WZ0N"
+    ],
+    "dj_sw477_w2_lr9e-4_dec38160": [
+     "01MB71PQJ9G2JSZAWMCAM7X3KP"
+    ],
+    "dj_sw477_w2_lr9e-4_dec57240": [
+     "01MB71PYECGJSFXW92KVXDYNJ5"
+    ],
+    "dj_sw477_w2_lr9e-4_clean": []
+   }
+  },
+  {
+   "lr": "1.3e-3",
+   "dec_lr": "4.5e-4",
+   "whole": "1,3,5,7,9,11,13,15",
+   "rounds": 1,
+   "joint_bs": 256,
+   "grp": true,
+   "lsgd": 477,
+   "shared": 0,
+   "docgrp": false,
+   "scratch": false,
+   "own": false,
+   "cut_opts": "",
+   "start": null,
+   "more": 1,
+   "bs": 64,
+   "nodes": 0,
+   "sub_nodes": 0,
+   "redraw": false,
+   "merge": "",
+   "env": {
+    "OLMOE3_GROUPS_FULLPOOL": 1,
+    "OLMOE3_LSGD_MOM": "0.5,1",
+    "OLMOE3_LSGD_OWNED": "0.5",
+    "OLMOE3_EMO_RANDOM_FRAC": "0",
+    "OLMOE3_EPHEMERAL": 954,
+    "_MIN_RUNTIME": "8h"
+   },
+   "dec_env": {},
+   "b1": 95400,
+   "mids": [
+    38160,
+    57240
+   ],
+   "keepall": false,
+   "keep": false,
+   "note": "group-LR sweep: 47% private, sync every 1B tokens, group LR 1.3e-3; budgets 22.2B / 33.3B / 55.6B",
+   "tag": "sw477_w2_lr1.3e-3",
+   "src": false,
+   "pre": {
+    "val": 2.3440366727723876,
+    "report": 2.2925400975574584
+   },
+   "end": {
+    "val": 2.240632136135558,
+    "report": 2.188806078206124
+   },
+   "t": "2027-01-01T04:27:43Z",
+   "budgets": {
+    "38160": {
+     "pre": {
+      "val": 2.432654739197279,
+      "report": 2.381354477331779
+     },
+     "end": {
+      "val": 2.343476754233054,
+      "report": 2.291730822228686
+     }
+    },
+    "57240": {
+     "pre": {
+      "val": 2.3881814421692797,
+      "report": 2.336963850473732
+     },
+     "end": {
+      "val": 2.2946838525773527,
+      "report": 2.2431385857237824
+     }
+    }
+   },
+   "jobs": {
+    "dj_sw477_w2_lr1.3e-3_cut0": [],
+    "dj_sw477_w2_lr1.3e-3_r0_sub0": [
+     "01MB613N99PTZ3S3GKR6HQ4NFW",
+     "01MB6C6RM2F7YJKFAW39185Q3N",
+     "01MB6JXM1AK1NV4XXNM2VFPG8A",
+     "01MB6NV68CVDH0ZBQHPM5G5E0A",
+     "01MB6TWNXZ6M4K9CJ17BHVP9MA",
+     "01MB6XHFNTVZJA3WZJE1XVVX87",
+     "01MB73D950B7FFXY29Z1EY5ZA1"
+    ],
+    "dj_sw477_w2_lr1.3e-3_merge95400": [],
+    "dj_sw477_w2_lr1.3e-3_merge38160": [],
+    "dj_sw477_w2_lr1.3e-3_merge57240": [],
+    "dj_sw477_w2_lr1.3e-3_dec": [
+     "01MB7DKPDP65ZNHYY30CVVAJF0"
+    ],
+    "dj_sw477_w2_lr1.3e-3_dec38160": [
+     "01MB7DKXJJ5MPNJCHN8TNRWT6P"
+    ],
+    "dj_sw477_w2_lr1.3e-3_dec57240": [
+     "01MB7DM47M3GTTYHV7CQXA0KGZ"
+    ],
+    "dj_sw477_w2_lr1.3e-3_clean": []
+   }
+  },
+  {
    "lr": "4.5e-4",
    "dec_lr": "4.5e-4",
    "whole": "",
@@ -36,6 +567,9 @@
    "merge": "--base {base} --shared-scale 2",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "old 4.5e-4 sub-models; shared weights = base + 2 x mean update",
    "tag": "m_s2_lr4.5e-4",
@@ -49,6 +583,7 @@
     "report": 2.325966866928749
    },
    "t": "2026-12-21T11:38:04Z",
+   "budgets": {},
    "jobs": {
     "dj_m_s2_lr4.5e-4_merge38147": [],
     "dj_m_s2_lr4.5e-4_dec": [
@@ -79,6 +614,9 @@
    "merge": "--base {base} --shared-scale 4",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same, 4 x (the sum of the four updates)",
    "tag": "m_s4_lr4.5e-4",
@@ -92,6 +630,7 @@
     "report": 2.3407315195896796
    },
    "t": "2026-12-21T11:38:19Z",
+   "budgets": {},
    "jobs": {
     "dj_m_s4_lr4.5e-4_merge38147": [],
     "dj_m_s4_lr4.5e-4_dec": [
@@ -122,6 +661,9 @@
    "merge": "--base {base} --shared-scale 2",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "old 2.25e-4 sub-models; 2 x mean update",
    "tag": "m_s2_lr2.25e-4",
@@ -135,6 +677,7 @@
     "report": 2.32493709997065
    },
    "t": "2026-12-21T11:37:36Z",
+   "budgets": {},
    "jobs": {
     "dj_m_s2_lr2.25e-4_merge38147": [],
     "dj_m_s2_lr2.25e-4_dec": [
@@ -165,6 +708,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": true,
    "note": "plain split in this pipeline: should reproduce the LR ablation's 2.3785",
    "tag": "base",
@@ -178,6 +724,7 @@
     "report": 2.326398341041867
    },
    "t": "2026-12-21T16:56:23Z",
+   "budgets": {},
    "jobs": {
     "dj_base_cut0": [],
     "dj_base_r0_sub0": [
@@ -221,6 +768,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "nothing cut: 4 full copies on a quarter of the data each, averaged at 20B. What parallel training alone costs",
    "tag": "soup",
@@ -234,6 +784,7 @@
     "report": 2.3038800215692996
    },
    "t": "2026-12-21T16:55:14Z",
+   "budgets": {},
    "jobs": {
     "dj_soup_cut0": [],
     "dj_soup_r0_sub0": [
@@ -279,6 +830,9 @@
     "OLMOE3_LR_MULT": "trunk=0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sub-models train only their experts and routers; the trunk stays the 10B one (the merge is then exact)",
    "tag": "frz_trunk",
@@ -292,6 +846,7 @@
     "report": 2.334845599279888
    },
    "t": "2026-12-21T16:16:44Z",
+   "budgets": {},
    "jobs": {
     "dj_frz_trunk_cut0": [],
     "dj_frz_trunk_r0_sub0": [
@@ -346,6 +901,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sub-models at batch 16: 4x the optimizer steps on the same quarter of the data (as many steps as the joint run), LR 4.5e-4",
    "tag": "bs16",
@@ -359,6 +917,7 @@
     "report": 2.354969231562837
    },
    "t": "2026-12-21T19:12:03Z",
+   "budgets": {},
    "jobs": {
     "dj_bs16_cut0": [],
     "dj_bs16_r0_sub0": [
@@ -402,6 +961,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same, sub-model LR halved",
    "tag": "bs16_lr2.25e-4",
@@ -415,6 +977,7 @@
     "report": 2.337593148280738
    },
    "t": "2026-12-21T19:21:17Z",
+   "budgets": {},
    "jobs": {
     "dj_bs16_lr2.25e-4_cut0": [],
     "dj_bs16_lr2.25e-4_r0_sub0": [
@@ -458,6 +1021,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "control: no 10B-20B phase at all, the 10B joint model annealed directly. What the split phase is worth",
    "tag": "noop",
@@ -471,6 +1037,7 @@
     "report": 2.341535347084922
    },
    "t": "2026-12-21T17:39:32Z",
+   "budgets": {},
    "jobs": {
     "dj_noop_merge38147": [],
     "dj_noop_dec": [
@@ -501,6 +1068,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "bound, not a split: one full model at batch 256 (what 4 copies synced every step would be), LR doubled",
    "tag": "joint_bs256_lr9e-4",
@@ -514,6 +1084,7 @@
     "report": 2.260563786133073
    },
    "t": "2026-12-21T22:21:32Z",
+   "budgets": {},
    "jobs": {
     "dj_joint_bs256_lr9e-4_cut0": [],
     "dj_joint_bs256_lr9e-4_r0_sub0": [
@@ -548,6 +1119,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same at LR 4.5e-4",
    "tag": "joint_bs256",
@@ -561,6 +1135,7 @@
     "report": 2.2704864929944466
    },
    "t": "2026-12-21T22:22:21Z",
+   "budgets": {},
    "jobs": {
     "dj_joint_bs256_cut0": [],
     "dj_joint_bs256_r0_sub0": [
@@ -595,6 +1170,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the split with shared weights synced every step: one model, 4 groups of ranks, each restricted to its 128 experts per layer",
    "tag": "grp256",
@@ -608,6 +1186,7 @@
     "report": 2.3168379726945676
    },
    "t": "2026-12-22T04:37:18Z",
+   "budgets": {},
    "jobs": {
     "dj_grp256_cut0": [],
     "dj_grp256_r0_sub0": [
@@ -644,6 +1223,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same, LR 9e-4 (the better LR of the batch-256 bound)",
    "tag": "grp256_lr9e-4",
@@ -657,6 +1239,7 @@
     "report": 2.322384682380543
    },
    "t": "2026-12-22T04:39:44Z",
+   "budgets": {},
    "jobs": {
     "dj_grp256_lr9e-4_cut0": [],
     "dj_grp256_lr9e-4_r0_sub0": [
@@ -693,6 +1276,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "per-step-synced split where each document picks its group of 128 experts (most router mass in the first MoE layer; 20% random); random expert partition of the joint 10B model; anneal and scoring unrestricted",
    "tag": "docgrp",
@@ -706,6 +1292,7 @@
     "report": 2.3353686162344816
    },
    "t": "2026-12-22T14:50:36Z",
+   "budgets": {},
    "jobs": {
     "dj_docgrp_cut0": [],
     "dj_docgrp_r0_sub0": [
@@ -745,6 +1332,9 @@
     "OLMOE3_DOCGROUPS_EVAL": 1,
     "OLMOE3_DOCGROUPS": "{dw}/part.json"
    },
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same, and the model stays that way: anneal and scoring also route each document inside its group",
    "tag": "docgrp_h",
@@ -758,6 +1348,7 @@
     "report": 2.437407301185234
    },
    "t": "2026-12-22T15:04:10Z",
+   "budgets": {},
    "jobs": {
     "dj_docgrp_h_cut0": [],
     "dj_docgrp_h_r0_sub0": [
@@ -797,6 +1388,9 @@
     "OLMOE3_DOCGROUPS_EVAL": 1,
     "OLMOE3_DOCGROUPS": "{dw}/part.json"
    },
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": true,
    "note": "the first 10B changed: document-chosen groups from step 0 to 20B (one model = per-step sync), anneal and scoring the same way. Is a model built as 4 document-level sub-models as good as joint EMO?",
    "tag": "scratch_docgrp",
@@ -810,6 +1404,7 @@
     "report": 2.4377933806006507
    },
    "t": "2026-12-22T15:32:01Z",
+   "budgets": {},
    "jobs": {
     "dj_scratch_docgrp_cut0": [],
     "dj_scratch_docgrp_r0_sub0": [
@@ -846,6 +1441,9 @@
     "OLMOE3_LR_MULT": "trunk=0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "4 full-size models, each on its quarter of the data, each training only its own 128 experts per layer (+ their router rows); everything else frozen, so the merge is exact and nothing is ever synced",
    "tag": "own_frz_trunk",
@@ -859,6 +1457,7 @@
     "report": 2.327611973272939
    },
    "t": "2026-12-22T17:28:04Z",
+   "budgets": {},
    "jobs": {
     "dj_own_frz_trunk_cut0": [],
     "dj_own_frz_trunk_merge38147": [],
@@ -902,6 +1501,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same with the trunk trained in every sub-model and averaged at the merge",
    "tag": "own",
@@ -915,6 +1517,7 @@
     "report": 2.318966226220893
    },
    "t": "2026-12-22T17:39:04Z",
+   "budgets": {},
    "jobs": {
     "dj_own_cut0": [],
     "dj_own_merge38147": [],
@@ -958,6 +1561,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "base again, sub-models on 2 nodes at 4 sequences per GPU (no accumulation; the anneal of the full model stays on 4 nodes). Memory test + reproduction of base",
    "tag": "base_s2",
@@ -971,6 +1577,7 @@
     "report": 2.326454261633505
    },
    "t": "2026-12-23T11:11:00Z",
+   "budgets": {},
    "jobs": {
     "dj_base_s2_cut0": [],
     "dj_base_s2_r0_sub0": [
@@ -1014,6 +1621,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "base again, every job on ONE node with 4 accumulated micro-batches of 16 sequences: does it reproduce base? If yes, the loop can run on single nodes",
    "tag": "base_n1",
@@ -1027,6 +1637,7 @@
     "report": 2.330130290698804
    },
    "t": "2026-12-23T11:59:41Z",
+   "budgets": {},
    "jobs": {
     "dj_base_n1_cut0": [],
     "dj_base_n1_r0_sub0": [
@@ -1072,6 +1683,9 @@
     "OLMOE3_LR_MULT": "trunk=0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": true,
    "note": "own_frz_trunk, every expert moved only half-way from the 10B model to its owner's copy at the merge (damped sum of the four updates)",
    "tag": "own_frz_trunk_s0.5",
@@ -1085,6 +1699,7 @@
     "report": 2.3258425438830876
    },
    "t": "2026-12-23T10:12:38Z",
+   "budgets": {},
    "jobs": {
     "dj_own_frz_trunk_s0.5_cut0": [],
     "dj_own_frz_trunk_s0.5_r0_sub0": [
@@ -1128,6 +1743,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "own, merged every 2.5B (each expert's stale neighbours are refreshed 3 times)",
    "tag": "own_r4",
@@ -1141,6 +1759,7 @@
     "report": 2.31758565339922
    },
    "t": "2026-12-23T15:59:14Z",
+   "budgets": {},
    "jobs": {
     "dj_own_r4_cut0": [],
     "dj_own_r4_r0_sub0": [
@@ -1228,6 +1847,9 @@
     "OLMOE3_LR_MULT": "trunk=0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "own_frz_trunk, merged every 2.5B",
    "tag": "own_frz_trunk_r4",
@@ -1241,6 +1863,7 @@
     "report": 2.3289541593533043
    },
    "t": "2026-12-23T15:22:22Z",
+   "budgets": {},
    "jobs": {
     "dj_own_frz_trunk_r4_cut0": [],
     "dj_own_frz_trunk_r4_r0_sub0": [
@@ -1329,6 +1952,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the two best splits together: every other MoE layer whole, merged every 2.5B (2.3624), sub-models with standard routing (2.3675)",
    "tag": "w2_r4_no_emo",
@@ -1342,6 +1968,7 @@
     "report": 2.2988531222967046
    },
    "t": "2026-12-23T15:22:38Z",
+   "budgets": {},
    "jobs": {
     "dj_w2_r4_no_emo_cut0": [],
     "dj_w2_r4_no_emo_r0_sub0": [
@@ -1427,6 +2054,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "plain split, each sub-model trains 19,072 steps on its own stretch of the stream (10B tokens each, 4x the joint run's data in aggregate, as many optimizer steps as the joint run)",
    "tag": "x4",
@@ -1440,6 +2070,7 @@
     "report": 2.288140149873107
    },
    "t": "2026-12-23T19:36:36Z",
+   "budgets": {},
    "jobs": {
     "dj_x4_cut0": [],
     "dj_x4_r0_sub0": [
@@ -1484,6 +2115,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same with 2x (5B tokens per sub-model)",
    "tag": "x2",
@@ -1497,6 +2131,7 @@
     "report": 2.312208547935429
    },
    "t": "2026-12-23T15:59:48Z",
+   "budgets": {},
    "jobs": {
     "dj_x2_cut0": [],
     "dj_x2_r0_sub0": [
@@ -1544,6 +2179,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "w2_r4_no_emo merged twice as often (every 1.25B)",
    "tag": "w2_r8_no_emo",
@@ -1557,6 +2195,7 @@
     "report": 2.2979827275469638
    },
    "t": "2026-12-24T12:06:27Z",
+   "budgets": {},
    "jobs": {
     "dj_w2_r8_no_emo_cut0": [],
     "dj_w2_r8_no_emo_r0_sub0": [
@@ -1701,6 +2340,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "two of every three MoE layers whole (only layers 3,6,9,12,15 cut), merged every 2.5B, standard routing in sub-models",
    "tag": "w3_r4_no_emo",
@@ -1714,6 +2356,7 @@
     "report": 2.2959776304864716
    },
    "t": "2026-12-24T04:13:42Z",
+   "budgets": {},
    "jobs": {
     "dj_w3_r4_no_emo_cut0": [],
     "dj_w3_r4_no_emo_r0_sub0": [
@@ -1802,6 +2445,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all layers cut, merged every 2.5B, standard routing in sub-models: what the whole layers are worth in w2_r4_no_emo (r4 with EMO: 2.3780)",
    "tag": "r4_no_emo",
@@ -1815,6 +2461,7 @@
     "report": 2.3150588156717826
    },
    "t": "2026-12-24T01:37:53Z",
+   "budgets": {},
    "jobs": {
     "dj_r4_no_emo_cut0": [],
     "dj_r4_no_emo_r0_sub0": [
@@ -1903,6 +2550,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "x4 with standard routing in the sub-models (no_emo gained 0.011 at 1x)",
    "tag": "no_emo_x4",
@@ -1916,6 +2566,7 @@
     "report": 2.2698464653291044
    },
    "t": "2026-12-23T23:44:32Z",
+   "budgets": {},
    "jobs": {
     "dj_no_emo_x4_cut0": [],
     "dj_no_emo_x4_r0_sub0": [
@@ -1962,6 +2613,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "no_emo_x4 with 2x the data (5B tokens per sub-model)",
    "tag": "no_emo_x2",
@@ -1975,6 +2629,7 @@
     "report": 2.297233077350214
    },
    "t": "2026-12-24T05:02:53Z",
+   "budgets": {},
    "jobs": {
     "dj_no_emo_x2_cut0": [],
     "dj_no_emo_x2_r0_sub0": [
@@ -2021,6 +2676,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same with 3x (7.5B tokens per sub-model)",
    "tag": "no_emo_x3",
@@ -2034,6 +2692,7 @@
     "report": 2.282444311583134
    },
    "t": "2026-12-24T04:55:50Z",
+   "budgets": {},
    "jobs": {
     "dj_no_emo_x3_cut0": [],
     "dj_no_emo_x3_r0_sub0": [
@@ -2080,6 +2739,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "nothing cut: 4 full copies with standard routing, averaged every 2.5B (soup_r4 with EMO: 2.3517). The bound for whole-layer splits at 4 syncs",
    "tag": "soup_r4_no_emo",
@@ -2093,6 +2755,7 @@
     "report": 2.2880597814799777
    },
    "t": "2026-12-24T12:55:10Z",
+   "budgets": {},
    "jobs": {
     "dj_soup_r4_no_emo_cut0": [],
     "dj_soup_r4_no_emo_r0_sub0": [
@@ -2181,6 +2844,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "w3_r4_no_emo with 2x the data per sub-model (5B tokens each, 2x the joint run's data in aggregate)",
    "tag": "w3_r4_no_emo_x2",
@@ -2194,6 +2860,7 @@
     "report": 2.273758167826955
    },
    "t": "2026-12-24T13:40:46Z",
+   "budgets": {},
    "jobs": {
     "dj_w3_r4_no_emo_x2_cut0": [],
     "dj_w3_r4_no_emo_x2_r0_sub0": [
@@ -2282,6 +2949,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "w3_r4_no_emo with sub-model LR doubled (the batch-256 joint bound was better at 9e-4: averaged copies behave like a bigger batch); anneal from 4.5e-4",
    "tag": "w3_r4_no_emo_lr9e-4",
@@ -2295,6 +2965,7 @@
     "report": 2.2953515383898515
    },
    "t": "2026-12-24T19:36:15Z",
+   "budgets": {},
    "jobs": {
     "dj_w3_r4_no_emo_lr9e-4_cut0": [],
     "dj_w3_r4_no_emo_lr9e-4_r0_sub0": [
@@ -2383,6 +3054,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "same with sub-model LR halved (best LR of the plain split); anneal from 4.5e-4",
    "tag": "w3_r4_no_emo_lr2.25e-4",
@@ -2396,6 +3070,7 @@
     "report": 2.307071955801935
    },
    "t": "2026-12-24T22:03:35Z",
+   "budgets": {},
    "jobs": {
     "dj_w3_r4_no_emo_lr2.25e-4_cut0": [],
     "dj_w3_r4_no_emo_lr2.25e-4_r0_sub0": [
@@ -2484,6 +3159,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "w3_r4_no_emo's limit of syncing every step: one batch-256 model, 4 rank groups each restricted to its 128 experts in layers 3,6,9,12,15 only, standard routing (full pools) in training",
    "tag": "grp256_w3_no_emo",
@@ -2497,6 +3175,7 @@
     "report": 2.2690252600257943
    },
    "t": "2026-12-24T15:47:28Z",
+   "budgets": {},
    "jobs": {
     "dj_grp256_w3_no_emo_cut0": [],
     "dj_grp256_w3_no_emo_r0_sub0": [
@@ -2534,6 +3213,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "w3_r4_no_emo with 3x the data per sub-model (7.5B tokens each)",
    "tag": "w3_r4_no_emo_x3",
@@ -2547,6 +3229,7 @@
     "report": 2.254355376098221
    },
    "t": "2026-12-25T01:40:21Z",
+   "budgets": {},
    "jobs": {
     "dj_w3_r4_no_emo_x3_cut0": [],
     "dj_w3_r4_no_emo_x3_r0_sub0": [
@@ -2635,6 +3318,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all 15 MoE layers cut, synced every step, standard routing inside each group (grp256 with EMO pools: 2.3689)",
    "tag": "grp256_no_emo",
@@ -2648,6 +3334,7 @@
     "report": 2.3052229932852812
    },
    "t": "2026-12-24T19:35:38Z",
+   "budgets": {},
    "jobs": {
     "dj_grp256_no_emo_cut0": [],
     "dj_grp256_no_emo_r0_sub0": [
@@ -2685,6 +3372,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16_w3_no_emo",
@@ -2698,6 +3388,7 @@
     "report": 2.2906024719426035
    },
    "t": "2026-12-24T21:28:20Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16_w3_no_emo_cut0": [],
     "dj_lsgd16_w3_no_emo_r0_sub0": [
@@ -2735,6 +3426,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128_w3_no_emo",
@@ -2748,6 +3442,7 @@
     "report": 2.2928571729170897
    },
    "t": "2026-12-24T23:08:52Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128_w3_no_emo_cut0": [],
     "dj_lsgd128_w3_no_emo_r0_sub0": [
@@ -2785,6 +3480,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 1024 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd1024_w3_no_emo",
@@ -2798,6 +3496,7 @@
     "report": 2.294706266131092
    },
    "t": "2026-12-24T22:33:12Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd1024_w3_no_emo_cut0": [],
     "dj_lsgd1024_w3_no_emo_r0_sub0": [
@@ -2835,6 +3534,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16_w3_no_emo_lr9e-4",
@@ -2848,6 +3550,7 @@
     "report": 2.2791016387190672
    },
    "t": "2026-12-25T02:18:20Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16_w3_no_emo_lr9e-4_r0_sub0": [
@@ -2885,6 +3588,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128_w3_no_emo_lr9e-4",
@@ -2898,6 +3604,7 @@
     "report": 2.2853303397104443
    },
    "t": "2026-12-25T12:39:04Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd128_w3_no_emo_lr9e-4_r0_sub0": [
@@ -2935,6 +3642,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "LR 1.8e-3 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16_w3_no_emo_lr1.8e-3",
@@ -2948,6 +3658,7 @@
     "report": 2.27572084175228
    },
    "t": "2026-12-25T02:55:50Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16_w3_no_emo_lr1.8e-3_cut0": [],
     "dj_lsgd16_w3_no_emo_lr1.8e-3_r0_sub0": [
@@ -2985,6 +3696,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "LR 3.6e-3 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16_w3_no_emo_lr3.6e-3",
@@ -2998,6 +3712,7 @@
     "report": 2.2928671654346373
    },
    "t": "2026-12-25T12:39:16Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16_w3_no_emo_lr3.6e-3_cut0": [],
     "dj_lsgd16_w3_no_emo_lr3.6e-3_r0_sub0": [
@@ -3035,6 +3750,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "LR 1.8e-3 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128_w3_no_emo_lr1.8e-3",
@@ -3048,6 +3766,7 @@
     "report": 2.290830012631292
    },
    "t": "2026-12-25T13:17:33Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128_w3_no_emo_lr1.8e-3_cut0": [],
     "dj_lsgd128_w3_no_emo_lr1.8e-3_r0_sub0": [
@@ -3086,6 +3805,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.5 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 1.8e-3 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16m0.5_w3_no_emo_lr1.8e-3",
@@ -3099,6 +3821,7 @@
     "report": 2.286867286449698
    },
    "t": "2026-12-26T00:20:07Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5_w3_no_emo_lr1.8e-3_cut0": [],
     "dj_lsgd16m0.5_w3_no_emo_lr1.8e-3_r0_sub0": [
@@ -3137,6 +3860,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.5 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16m0.5_w3_no_emo_lr9e-4",
@@ -3150,6 +3876,7 @@
     "report": 2.2728251065707963
    },
    "t": "2026-12-25T23:42:24Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3188,6 +3915,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.5 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128m0.5_w3_no_emo_lr9e-4",
@@ -3201,6 +3931,7 @@
     "report": 2.277472766777313
    },
    "t": "2026-12-25T23:43:03Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.5_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd128m0.5_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3239,6 +3970,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.5 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 4.5e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16m0.5_w3_no_emo_lr4.5e-4",
@@ -3252,6 +3986,7 @@
     "report": 2.2779685409476946
    },
    "t": "2026-12-26T09:24:22Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5_w3_no_emo_lr4.5e-4_cut0": [],
     "dj_lsgd16m0.5_w3_no_emo_lr4.5e-4_r0_sub0": [
@@ -3290,6 +4025,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.5 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 4.5e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128m0.5_w3_no_emo_lr4.5e-4",
@@ -3303,6 +4041,7 @@
     "report": 2.2803149227383313
    },
    "t": "2026-12-26T10:00:59Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.5_w3_no_emo_lr4.5e-4_cut0": [],
     "dj_lsgd128m0.5_w3_no_emo_lr4.5e-4_r0_sub0": [
@@ -3341,6 +4080,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.75 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 4.5e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128m0.75_w3_no_emo_lr4.5e-4",
@@ -3354,6 +4096,7 @@
     "report": 2.276222686122917
    },
    "t": "2026-12-26T10:44:44Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.75_w3_no_emo_lr4.5e-4_cut0": [],
     "dj_lsgd128m0.75_w3_no_emo_lr4.5e-4_r0_sub0": [
@@ -3392,6 +4135,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.75 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 128 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd128m0.75_w3_no_emo_lr9e-4",
@@ -3405,6 +4151,7 @@
     "report": 2.2849627392839453
    },
    "t": "2026-12-26T18:47:13Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.75_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd128m0.75_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3443,6 +4190,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.75 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 4.5e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16m0.75_w3_no_emo_lr4.5e-4",
@@ -3456,6 +4206,7 @@
     "report": 2.2754550841437
    },
    "t": "2026-12-26T18:52:39Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.75_w3_no_emo_lr4.5e-4_cut0": [],
     "dj_lsgd16m0.75_w3_no_emo_lr4.5e-4_r0_sub0": [
@@ -3494,6 +4245,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.75 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 16 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd16m0.75_w3_no_emo_lr9e-4",
@@ -3507,6 +4261,7 @@
     "report": 2.289722611809837
    },
    "t": "2026-12-26T18:15:35Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.75_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.75_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3545,6 +4300,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.75 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 1024 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd1024m0.75_w3_no_emo_lr9e-4",
@@ -3558,6 +4316,7 @@
     "report": 2.289170475114785
    },
    "t": "2026-12-26T19:24:45Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd1024m0.75_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd1024m0.75_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3596,6 +4355,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the best local-SGD setting (sync every 16 steps, slow momentum 0.5, LR 9e-4) with all 15 MoE layers cut, standard routing in each group",
    "tag": "lsgd16m0.5_no_emo_lr9e-4",
@@ -3609,6 +4371,7 @@
     "report": 2.3257241372272945
    },
    "t": "2026-12-27T06:53:20Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5_no_emo_lr9e-4_r0_sub0": [
@@ -3645,6 +4408,9 @@
     "OLMOE3_LSGD_MOM": "0.5,1"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the best local-SGD setting with EMO routing kept in the groups (document pools inside the group's experts, 20% random pools) instead of standard routing",
    "tag": "lsgd16m0.5_w3_lr9e-4",
@@ -3658,6 +4424,7 @@
     "report": 2.2942456363358943
    },
    "t": "2026-12-27T05:10:31Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5_w3_lr9e-4_cut0": [],
     "dj_lsgd16m0.5_w3_lr9e-4_r0_sub0": [
@@ -3695,6 +4462,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "grp256_w3_no_emo (synced every step) at LR 9e-4: the ceiling for the local-SGD runs at a tuned LR",
    "tag": "grp256_w3_no_emo_lr9e-4",
@@ -3708,6 +4478,7 @@
     "report": 2.257322800278888
    },
    "t": "2026-12-27T05:47:33Z",
+   "budgets": {},
    "jobs": {
     "dj_grp256_w3_no_emo_lr9e-4_cut0": [],
     "dj_grp256_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3745,6 +4516,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all 15 MoE layers cut, synced every step, LR 9e-4: the ceiling for all-layers-cut local SGD (is the 2.358 gap from the sync interval or from each expert seeing a quarter of the data?)",
    "tag": "grp256_no_emo_lr9e-4",
@@ -3758,6 +4532,7 @@
     "report": 2.3050234795773537
    },
    "t": "2026-12-30T20:37:08Z",
+   "budgets": {},
    "jobs": {
     "dj_grp256_no_emo_lr9e-4_cut0": [],
     "dj_grp256_no_emo_lr9e-4_r0_sub0": [
@@ -3797,6 +4572,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sync every 1,024 steps, slow momentum 0.75, LR 4.5e-4 (the best combination at interval 128)",
    "tag": "lsgd1024m0.75_w3_no_emo_lr4.5e-4",
@@ -3810,6 +4588,7 @@
     "report": 2.2837465153138963
    },
    "t": "2026-12-27T05:10:03Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd1024m0.75_w3_no_emo_lr4.5e-4_cut0": [],
     "dj_lsgd1024m0.75_w3_no_emo_lr4.5e-4_r0_sub0": [
@@ -3849,6 +4628,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 1 of their owner's change at each sync",
    "tag": "lsgd16m0.5o1_w3_no_emo_lr9e-4",
@@ -3862,6 +4644,7 @@
     "report": 2.2668684559845107
    },
    "t": "2026-12-28T01:43:05Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o1_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o1_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3901,6 +4684,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd16m0.5o0.5_w3_no_emo_lr9e-4",
@@ -3914,6 +4700,7 @@
     "report": 2.2646745829524826
    },
    "t": "2026-12-28T01:16:55Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_w3_no_emo_lr9e-4_r0_sub0": [
@@ -3953,6 +4740,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all 15 layers cut; owned experts without slow momentum, moving by half their owner's change at each sync",
    "tag": "lsgd16m0.5o0.5_no_emo_lr9e-4",
@@ -3966,6 +4756,7 @@
     "report": 2.306069734341559
    },
    "t": "2026-12-28T01:05:24Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_no_emo_lr9e-4_r0_sub0": [
@@ -4005,6 +4796,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sync every 128 steps; best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd128m0.5o0.5_w3_no_emo_lr9e-4",
@@ -4018,6 +4812,7 @@
     "report": 2.2713784119195903
    },
    "t": "2026-12-29T04:09:31Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.5o0.5_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd128m0.5o0.5_w3_no_emo_lr9e-4_r0_sub0": [
@@ -4064,6 +4859,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "every other MoE layer cut (w2) instead of every third; sync every 128 steps; best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd128m0.5o0.5_w2_no_emo_lr9e-4",
@@ -4077,6 +4875,7 @@
     "report": 2.277266557354269
    },
    "t": "2026-12-29T23:08:38Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.5o0.5_w2_no_emo_lr9e-4_cut0": [],
     "dj_lsgd128m0.5o0.5_w2_no_emo_lr9e-4_r0_sub0": [
@@ -4121,6 +4920,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "every other MoE layer cut (w2) instead of every third; sync every 16 steps; best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd16m0.5o0.5_w2_no_emo_lr9e-4",
@@ -4134,6 +4936,7 @@
     "report": 2.2705325416168645
    },
    "t": "2026-12-30T16:20:39Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_w2_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_w2_no_emo_lr9e-4_r0_sub0": [
@@ -4175,6 +4978,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "10 of 15 MoE layers cut (only 3,6,9,12,15 whole), sync every 16 steps, best local-SGD setting: fills the curve between 7 cut (2.3223) and 15 cut (2.3581)",
    "tag": "lsgd16m0.5o0.5_w3inv_no_emo_lr9e-4",
@@ -4188,6 +4994,7 @@
     "report": 2.2818298903145875
    },
    "t": "2026-12-30T21:14:28Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_w3inv_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_w3inv_no_emo_lr9e-4_r0_sub0": [
@@ -4227,6 +5034,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the cut spread over ALL 15 layers instead of whole layers: in every layer 256 experts are shared by the 4 groups and each group owns 64 (50% of experts owned; 7 of 15 layers cut = 47% of experts owned: 2.3223). A token then always has 320 of 512 experts to choose from",
    "tag": "lsgd16m0.5o0.5_sh256_no_emo_lr9e-4",
@@ -4240,6 +5050,7 @@
     "report": 2.270473498378192
    },
    "t": "2026-12-31T07:37:14Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_sh256_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_sh256_no_emo_lr9e-4_r0_sub0": [
@@ -4279,6 +5090,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the cut spread over ALL 15 layers instead of whole layers: in every layer 128 experts are shared by the 4 groups and each group owns 96 (75% of experts owned; 10 of 15 layers cut = 67%: 2.3336; all cut: 2.3581). A token then always has 224 of 512 experts to choose from",
    "tag": "lsgd16m0.5o0.5_sh128_no_emo_lr9e-4",
@@ -4292,6 +5106,7 @@
     "report": 2.2863652649015385
    },
    "t": "2026-12-31T08:18:46Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_sh128_no_emo_lr9e-4_r0_sub0": [
@@ -4332,6 +5147,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all 15 layers cut, sync every 16 steps, and the experts of every cut layer dealt anew at random to the 4 groups every 16 steps (fixed deal: 2.3581)",
    "tag": "lsgd16m0.5o0.5r1_no_emo_lr9e-4",
@@ -4345,6 +5163,7 @@
     "report": 2.3124951276154575
    },
    "t": "2026-12-31T02:13:37Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5r1_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5r1_no_emo_lr9e-4_r0_sub0": [
@@ -4388,6 +5207,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all 15 layers cut, sync every 16 steps, and the experts of every cut layer dealt anew at random to the 4 groups every 1,024 steps (fixed deal: 2.3581)",
    "tag": "lsgd16m0.5o0.5r64_no_emo_lr9e-4",
@@ -4401,6 +5223,7 @@
     "report": 2.3091287823453044
    },
    "t": "2026-12-31T03:51:16Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5r64_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5r64_no_emo_lr9e-4_r0_sub0": [
@@ -4445,6 +5268,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "momentum 0.75 at LR 4.5e-4; sync every 128 steps; best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd128m0.75o0.5_w3_no_emo_lr4.5e-4",
@@ -4458,6 +5284,7 @@
     "report": 2.2704125582084846
    },
    "t": "2026-12-29T22:40:02Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd128m0.75o0.5_w3_no_emo_lr4.5e-4_cut0": [],
     "dj_lsgd128m0.75o0.5_w3_no_emo_lr4.5e-4_r0_sub0": [
@@ -4499,6 +5326,9 @@
     "OLMOE3_LSGD_OWNED": "0.5"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "EMO routing kept in the groups (20% random pools); best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd16m0.5o0.5_w3_lr9e-4",
@@ -4512,6 +5342,7 @@
     "report": 2.2840161076752574
    },
    "t": "2026-12-29T23:22:55Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.5_w3_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.5_w3_lr9e-4_r0_sub0": [
@@ -4556,6 +5387,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sync every 1,024 steps; best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.5 of their owner's change at each sync",
    "tag": "lsgd1024m0.5o0.5_w3_no_emo_lr9e-4",
@@ -4569,6 +5403,7 @@
     "report": 2.2802378520000417
    },
    "t": "2026-12-28T19:04:33Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd1024m0.5o0.5_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd1024m0.5o0.5_w3_no_emo_lr9e-4_r0_sub0": [
@@ -4614,6 +5449,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "best local-SGD setting, but the experts of the cut layers (trained by one group, so not averaged) get no slow momentum and move by 0.25 of their owner's change at each sync",
    "tag": "lsgd16m0.5o0.25_w3_no_emo_lr9e-4",
@@ -4627,6 +5465,7 @@
     "report": 2.265813633898265
    },
    "t": "2026-12-29T22:44:51Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.25_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.25_w3_no_emo_lr9e-4_r0_sub0": [
@@ -4673,6 +5512,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all 15 layers cut; owned experts without slow momentum, moving by a quarter of their owner's change at each sync",
    "tag": "lsgd16m0.5o0.25_no_emo_lr9e-4",
@@ -4686,6 +5528,7 @@
     "report": 2.310682223852537
    },
    "t": "2026-12-29T04:09:04Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd16m0.5o0.25_no_emo_lr9e-4_cut0": [],
     "dj_lsgd16m0.5o0.25_no_emo_lr9e-4_r0_sub0": [
@@ -4731,6 +5574,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "slow momentum 0.5 over the syncs (SlowMo: the synced weights move along a running sum of the last sync-to-sync changes); LR 9e-4 (four averaged batch-64 Adam steps are a batch-256 step of about half the size, so the 4.5e-4 run under-trains; anneal from 4.5e-4): the w3 no_emo recipe as 4 independent batch-64 models (own gradients, clipping, Adam, load balancing) synced every 1024 steps; partitioned data, 4,769 steps each",
    "tag": "lsgd1024m0.5_w3_no_emo_lr9e-4",
@@ -4744,6 +5590,7 @@
     "report": 2.2844780225043064
    },
    "t": "2026-12-26T09:18:10Z",
+   "budgets": {},
    "jobs": {
     "dj_lsgd1024m0.5_w3_no_emo_lr9e-4_cut0": [],
     "dj_lsgd1024m0.5_w3_no_emo_lr9e-4_r0_sub0": [
@@ -4780,6 +5627,9 @@
    "dec_env": {
     "OLMOE3_EVAL_STEPS": "38157,38177,38247,38447,39147"
    },
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "the joint anneal again, scored 10/30/100/300/1000 steps in: the reference for the next row",
    "tag": "probe_joint",
@@ -4793,6 +5643,7 @@
     "report": 2.2714786070430173
    },
    "t": "2026-12-22T03:26:23Z",
+   "budgets": {},
    "jobs": {
     "dj_probe_joint_merge38147": [],
     "dj_probe_joint_dec": [
@@ -4825,6 +5676,9 @@
    "dec_env": {
     "OLMOE3_EVAL_STEPS": "38157,38177,38247,38447,39147"
    },
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "plain split's anneal scored 10/30/100/300/1000 steps after the merge: does the merged model degrade first (instability)?",
    "tag": "probe_base",
@@ -4838,6 +5692,7 @@
     "report": 2.326482152121198
    },
    "t": "2026-12-22T03:25:10Z",
+   "budgets": {},
    "jobs": {
     "dj_probe_base_merge38147": [],
     "dj_probe_base_dec": [
@@ -4868,6 +5723,9 @@
    "merge": "--reset-optim",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "plain split, the merged model anneals with a fresh optimizer (instead of the mean of the sub-models' Adam state)",
    "tag": "adam_reset_m",
@@ -4881,6 +5739,7 @@
     "report": 2.3267523345604784
    },
    "t": "2026-12-22T04:26:32Z",
+   "budgets": {},
    "jobs": {
     "dj_adam_reset_m_merge38147": [],
     "dj_adam_reset_m_dec": [
@@ -4913,6 +5772,9 @@
    "dec_env": {
     "OLMOE3_REWARM": "300,{start}"
    },
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "plain split, the anneal starts with a 300-step warm-up from 0",
    "tag": "dec_rewarm",
@@ -4926,6 +5788,7 @@
     "report": 2.3265335782340943
    },
    "t": "2026-12-22T03:22:48Z",
+   "budgets": {},
    "jobs": {
     "dj_dec_rewarm_merge38147": [],
     "dj_dec_rewarm_dec": [
@@ -4958,6 +5821,9 @@
    "dec_env": {
     "OLMOE3_REWARM": "300,{start}"
    },
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "both of the above",
    "tag": "adam_reset_m_rewarm",
@@ -4971,6 +5837,7 @@
     "report": 2.3265075977982703
    },
    "t": "2026-12-22T03:12:19Z",
+   "budgets": {},
    "jobs": {
     "dj_adam_reset_m_rewarm_merge38147": [],
     "dj_adam_reset_m_rewarm_dec": [
@@ -5003,6 +5870,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sub-models train without the 20% random pools (EMO relevance pools only)",
    "tag": "no_mix",
@@ -5016,6 +5886,7 @@
     "report": 2.322504273683089
    },
    "t": "2026-12-22T07:12:56Z",
+   "budgets": {},
    "jobs": {
     "dj_no_mix_cut0": [],
     "dj_no_mix_r0_sub0": [
@@ -5062,6 +5933,9 @@
     "OLMOE3_EMO_RANDOM_FRAC": "0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sub-models train with standard routing, no document pools at all",
    "tag": "no_emo",
@@ -5075,6 +5949,7 @@
     "report": 2.3155973645895984
    },
    "t": "2026-12-22T07:30:36Z",
+   "budgets": {},
    "jobs": {
     "dj_no_emo_cut0": [],
     "dj_no_emo_r0_sub0": [
@@ -5120,6 +5995,9 @@
     "OLMOE3_REWARM": "500,{start}"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "each sub-model starts with a 500-step warm-up from 0 after the cut",
    "tag": "rewarm",
@@ -5133,6 +6011,7 @@
     "report": 2.326995304004839
    },
    "t": "2026-12-22T08:06:53Z",
+   "budgets": {},
    "jobs": {
     "dj_rewarm_cut0": [],
     "dj_rewarm_r0_sub0": [
@@ -5178,6 +6057,9 @@
     "OLMOE3_REWARM": "500,{start}"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sub-models start with a fresh optimizer and a 500-step warm-up",
    "tag": "adam_reset_cut",
@@ -5191,6 +6073,7 @@
     "report": 2.3269863195503957
    },
    "t": "2026-12-22T09:58:44Z",
+   "budgets": {},
    "jobs": {
     "dj_adam_reset_cut_cut0": [],
     "dj_adam_reset_cut_r0_sub0": [
@@ -5234,6 +6117,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "each sub-model at batch 256 on its quarter (1,192 steps): the opposite of bs16, same data",
    "tag": "sub_bs256",
@@ -5247,6 +6133,7 @@
     "report": 2.3241284418669736
    },
    "t": "2026-12-22T10:01:54Z",
+   "budgets": {},
    "jobs": {
     "dj_sub_bs256_cut0": [],
     "dj_sub_bs256_r0_sub0": [
@@ -5292,6 +6179,9 @@
     "OLMOE3_LR_MULT": "trunk=0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "reference for frz_trunk, not a split: the joint model 10B-20B training only experts and routers. What expert-only training is worth without the cut",
    "tag": "joint_frz_trunk",
@@ -5305,6 +6195,7 @@
     "report": 2.293762220846154
    },
    "t": "2026-12-22T14:50:47Z",
+   "budgets": {},
    "jobs": {
     "dj_joint_frz_trunk_cut0": [],
     "dj_joint_frz_trunk_r0_sub0": [
@@ -5339,6 +6230,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "soup with batch-16 copies: is the cost of parallel training (0.033) the missing optimizer steps?",
    "tag": "soup_bs16",
@@ -5352,6 +6246,7 @@
     "report": 2.3286089728552946
    },
    "t": "2026-12-21T21:40:33Z",
+   "budgets": {},
    "jobs": {
     "dj_soup_bs16_cut0": [],
     "dj_soup_bs16_r0_sub0": [
@@ -5397,6 +6292,9 @@
     "OLMOE3_LR_MULT": "experts=0,router=0"
    },
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "sub-models train only the trunk; experts and routers stay the 10B ones",
    "tag": "frz_experts",
@@ -5410,6 +6308,7 @@
     "report": 2.337575222881881
    },
    "t": "2026-12-21T18:13:22Z",
+   "budgets": {},
    "jobs": {
     "dj_frz_experts_cut0": [],
     "dj_frz_experts_r0_sub0": [
@@ -5453,6 +6352,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "4 full copies, averaged every 2.5B",
    "tag": "soup_r4",
@@ -5466,6 +6368,7 @@
     "report": 2.2996361804857464
    },
    "t": "2026-12-22T00:30:56Z",
+   "budgets": {},
    "jobs": {
     "dj_soup_r4_cut0": [],
     "dj_soup_r4_r0_sub0": [
@@ -5551,6 +6454,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "all layers split, merged every 2.5B, same partition",
    "tag": "r4",
@@ -5564,6 +6470,7 @@
     "report": 2.325957454380924
    },
    "t": "2026-12-22T00:30:22Z",
+   "budgets": {},
    "jobs": {
     "dj_r4_cut0": [],
     "dj_r4_r0_sub0": [
@@ -5649,6 +6556,9 @@
    "merge": "",
    "env": {},
    "dec_env": {},
+   "b1": 0,
+   "mids": [],
+   "keepall": false,
    "keep": false,
    "note": "every other MoE layer whole, merged every 2.5B",
    "tag": "w2_r4",
@@ -5662,6 +6572,7 @@
     "report": 2.310382233882074
    },
    "t": "2026-12-22T15:00:38Z",
+   "budgets": {},
    "jobs": {
     "dj_w2_r4_cut0": [],
     "dj_w2_r4_r0_sub0": [

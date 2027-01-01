@@ -172,7 +172,7 @@ def section(card, table, line_chart, chart_css=""):
                                {"name": "130B baseline, measured", "y": [None] * 4 + [got], "color": "#f47230"}],
                                title="AFTER the decay: loss against training length (held-out tuning set)", y_label="held-out CE", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=560, H=340)
         out.append(sec(3, "130B baseline", card("results", "3. The 130B baseline", body)))
-    for i, short, html in ((4, "Split training to 130B", split_card(card, table, line_chart, B)), (5, "Disjoint-training loop", loop_card(card, table, line_chart))):
+    for i, short, html in ((4, "Split training to 130B", split_card(card, table, line_chart, B)), (5, "Disjoint-training loop", loop_card(card, table, line_chart)), (6, "Group LR and the 130B disjoint run", sweep_card(card, table, line_chart))):
         if html: out.append(sec(i, short, html))
     out.insert(0, TIP_JS)
     nav = ('<nav style="position:sticky;top:0;z-index:6;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px">'
@@ -229,7 +229,7 @@ def loop_card(card, table, line_chart):
     # the timeline: every finished experiment
     K = {"split": ("split", "disjoint, partitioned data", blue), "more": ("more", "disjoint, more data than joint", orange), "ref": ("ref", "control: joint, synced every step, or nothing private", grey)}
     kind = lambda x: K["ref"] if x["tag"].startswith(("joint_", "probe_joint")) or x["tag"] == "noop" or x.get("docgrp") or (x.get("grp") and not x.get("lsgd")) or x["tag"].startswith("soup") else K["more"] if (x.get("more") or 1) > 1 else K["split"]
-    pts = sorted(({"t": dt.datetime.fromisoformat(x["t"].replace("Z", "+00:00")), "v": v(x["end"]), "kind": kind(x), "name": x["tag"], "tip": x["note"]} for x in P["exps"] if x["end"] and x.get("t")), key=lambda p: p["t"])
+    pts = sorted(({"t": dt.datetime.fromisoformat(x["t"].replace("Z", "+00:00")), "v": v(x["end"]), "kind": kind(x), "name": x["tag"], "tip": x["note"]} for x in P["exps"] if x["end"] and x.get("t") and not x.get("b1")), key=lambda p: p["t"])
     # each record run's full recipe: (private experts, routing in the groups, sync, group LR, other)
     cfg = {"m_s2_lr2.25e-4": ("100% (all 15 layers cut)", "EMO pools", "never (one merge at 20B)", "2.25e-4", "at the merge, shared weights move 2x the averaged update (sub-models reused from section 4)"),
            "no_mix": ("100% (all 15 layers cut)", "EMO pools, without the 20% random pools", "never (one merge at 20B)", "4.5e-4", ""),
@@ -268,6 +268,53 @@ def loop_card(card, table, line_chart):
     body += ("<p><b>Did not help:</b> a fresh optimizer or a new warm-up after the split, other sub-model batch sizes, freezing the trunk or the experts, scaling the merged update, keeping EMO routing inside the groups (0.020 worse), "
              "letting documents choose their group, building the model as 4 groups from step 0, and re-dealing the private experts during training.</p>")
     return card("results", "5. Disjoint-training research loop", body)
+
+
+def sweep_card(card, table, line_chart):
+    """Section 6: the group-LR sweep of one fixed disjoint recipe at three lengths, and the 130B run at the extrapolated LR (results/disjoint.json, rows with b1)."""
+    f = RESULTS.parent / "disjoint.json"
+    if not f.exists() or not SPLIT.exists(): return ""
+    P = json.loads(f.read_text()); S = json.loads(SPLIT.read_text()); v = lambda d: d["val"] if d else None; tok = lambda step: int(step) * 524288 / 1e9
+    sw = sorted((x for x in P["exps"] if x["tag"].startswith("sw477_w2_lr") and x.get("mids")), key=lambda x: float(x["lr"])); big = next((x for x in P["exps"] if x["tag"].startswith("sw477_w2_lr") and not x.get("mids") and x.get("b1")), None)
+    if not sw: return ""
+    lr = lambda x: f"{x:.1e}".replace("e-0", "e-")
+    M = sorted(sw[0]["mids"]) + [sw[0]["b1"]]; ce = lambda x, m: v(x["end"]) if m == x["b1"] else v(x["budgets"].get(str(m), {}).get("end")); JM = sorted(int(k) for k in S["lrs"]["joint"]); jref = {m: v(S["lrs"]["joint"][str(j)]["end"]) for m, j in zip(M, JM)}
+    fit = {m: vertex([(float(x["lr"]), ce(x, m)) for x in sw if ce(x, m) is not None]) for m in M}; ok = [(tok(round(m / 0.9)), fit[m][0]) for m in M if fit[m][2]]
+    body = ("<p><b>Goal:</b> for one fixed disjoint recipe, find the best LR of the groups at several training lengths, extrapolate it to 130B, and run 130B at that LR.</p>"
+            "<p><b>Setup:</b> mixed-pool EMO 512e, joint to 10B. Then 4 groups on partitioned data with 47% of the experts private to one group (7 of 15 MoE layers cut), standard top-k routing inside the groups, "
+            "a sync every 1B tokens (477 steps), slow momentum 0.5 on the shared weights. Each run is merged at 20B, 30B and 50B and annealed from LR 4.5e-4 over a further 10% (to 22B, 33B, 56B). "
+            "All scores are held-out tuning-set CE of the merged model.</p>")
+    if len(ok) == len(M):
+        sl, pr = line(ok); gaps = [(tok(round(m / 0.9)), fit[m][1] - jref[m]) for m in M]; jv = v(S["joint"].get(str(S["end"]))); bv = v(big["end"]) if big and big["end"] else None
+        body += ("<ul><li><b>The best group LR rises with training length:</b> " + ", ".join(f"{lr(fit[m][0])} at {tok(round(m / 0.9)):.0f}B" for m in M) + f". A line in log-log gives <b>{lr(pr(TARGET))} at 130B</b> (above every LR tested). Joint training goes the other way (section 1).</li>"
+                 "<li><b>At the best LR the merged model is " + ", ".join(f"{g:.3f}" for _, g in gaps) + " behind joint training</b> at the three lengths (joint at LR 4.5e-4, annealed at the same length).</li>"
+                 + (f"<li><b>130B run at group LR {big['lr']}: {bv:.4f}, {bv - jv:.3f} behind joint EMO ({jv:.4f}).</b> The best split run of section 4 was {_best_long(S):.4f}.</li>" if bv and jv else "<li>The 130B run is in progress.</li>") + "</ul>")
+        xs = [math.log2(float(x["lr"])) for x in sw]; sh = ["#84b9f3", "#338ced", "#0e3d7e"]; og = ["#f9c49f", "#f59a5c", "#8f3d0c"]; pre = lambda x, m: v(x["pre"]) if m == x["b1"] else v(x["budgets"].get(str(m), {}).get("pre"))
+        body += line_chart(xs, [{"name": f"{tok(round(m / 0.9)):.0f}B tokens", "y": [None if ce(x, m) is None else round(1000 * (ce(x, m) - fit[m][1]), 2) for x in sw], "color": c} for m, c in zip(M, sh)],
+                           title="AFTER the anneal: cost of missing the best group LR (held-out tuning set)", y_label="CE above the best LR (0.001 nats)", x_label="LR in the groups (log scale)", xlabels=[x["lr"] for x in sw], W=560, H=340, yfmt="{:.0f}")
+        body += line_chart(xs, [{"name": f"merged at {tok(m):.0f}B", "y": [None if pre(x, m) is None else round(1000 * (pre(x, m) - min(pre(y, m) for y in sw if pre(y, m) is not None)), 2) for x in sw], "color": c} for m, c in zip(M, og)],
+                           title="BEFORE the anneal, same runs (held-out tuning set)", y_label="CE above the best run (0.001 nats)", x_label="LR in the groups (log scale)", xlabels=[x["lr"] for x in sw], W=560, H=340, yfmt="{:.0f}")
+        toks = [t for t, _ in ok] + [TARGET]
+        body += line_chart([math.log(t) for t in toks], [{"name": "best group LR, measured", "y": [1e4 * l for _, l in ok] + [None], "color": "#257de0"}, {"name": f"fit, LR ~ tokens^{sl:.2f}", "y": [1e4 * pr(t) for t in toks], "dashed": True, "color": "#666666"}]
+                           + ([{"name": "LR used for the 130B run", "y": [None] * len(ok) + [1e4 * float(big["lr"])], "color": "#f47230"}] if big else []),
+                           title="Best group LR against training length (after the anneal, held-out tuning set)", y_label="LR (units of 1e-4, log scale)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=560, H=340, yfmt="{:.0f}", logticks=[6, 8, 12, 16, 24])
+        if bv and jv:
+            gx = gaps + [(TARGET, bv - jv)]
+            body += line_chart([math.log(t) for t, _ in gx], [{"name": "best group LR of the sweep", "y": [round(1000 * g, 1) for _, g in gaps] + [None], "color": "#257de0"}, {"name": f"130B run (group LR {big['lr']})", "y": [None] * len(gaps) + [round(1000 * (bv - jv), 1)], "color": "#f47230"}],
+                               title="AFTER the anneal: merged model behind joint training (held-out tuning set)", y_label="CE behind joint (0.001 nats)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t, _ in gx], W=560, H=340, yfmt="{:.0f}")
+            jx = sorted(int(k) for k in S["joint"]); jy = {m: v(S["joint"][str(m)]) for m in jx}; dy = dict(zip(jx, [jy[jx[0]]] + [BIG_CURVE.get(i) for i in range(1, len(jx) - 2)] + [v(big["pre"]), bv]))
+            body += line_chart([tok(m) for m in jx], [{"name": "joint EMO, LR 4.5e-4", "y": [jy[m] for m in jx], "color": "#f47230", "gap": True}, {"name": f"disjoint (merged model), group LR {big['lr']}", "y": [dy[m] for m in jx], "color": "#257de0", "gap": True}],
+                               title="The 130B run: BEFORE the anneal up to 117B, AFTER it at 130B (held-out tuning set)", y_label="held-out CE", x_label="tokens trained (B)", xlabels=[f"{tok(m):.0f}" for m in jx], W=760, H=380)
+            body += "<p style='font-size:12px;color:#666'>Before the anneal a higher LR scores worse than it will after it, and the groups run at almost 4 times the joint LR: compare the two lines at 130B. One run per setting.</p>"
+    return card("results", "6. Group LR against training length, and the 130B disjoint run", body)
+
+
+BIG_CURVE = {1: 2.4446, 2: 2.4055, 3: 2.3627, 4: 2.3386, 5: 2.3168}   # the 130B run's merged model before the anneal at 20B, 30B, 50B, 70B, 100B (its in-run scores; the export keeps only 117B and 130B)
+
+
+def _best_long(S):
+    v = lambda d: d["val"] if d else None
+    return min(x for r in S.get("long", []) for x in (v(r["dec_sub"]), v(r["dec_joint"])) if x is not None)
 
 
 if __name__ == "__main__":
