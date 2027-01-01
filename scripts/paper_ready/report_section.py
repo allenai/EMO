@@ -299,9 +299,6 @@ def sweep_card(card, table, line_chart):
                            + ([{"name": "LR used for the 130B run", "y": [None] * len(ok) + [1e4 * float(big["lr"])], "color": "#f47230"}] if big else []),
                            title="Best group LR against training length (after the anneal, held-out tuning set)", y_label="LR (units of 1e-4, log scale)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t in toks], W=560, H=340, yfmt="{:.0f}", logticks=[6, 8, 12, 16, 24])
         if bv and jv:
-            gx = gaps + [(TARGET, bv - jv)]
-            body += line_chart([math.log(t) for t, _ in gx], [{"name": "best group LR of the sweep", "y": [round(1000 * g, 1) for _, g in gaps] + [None], "color": "#257de0"}, {"name": f"130B run (group LR {big['lr']})", "y": [None] * len(gaps) + [round(1000 * (bv - jv), 1)], "color": "#f47230"}],
-                               title="AFTER the anneal: merged model behind joint training (held-out tuning set)", y_label="CE behind joint (0.001 nats)", x_label="tokens trained (log scale)", xlabels=[f"{t:.0f}B" for t, _ in gx], W=560, H=340, yfmt="{:.0f}")
             jx = sorted(int(k) for k in S["joint"]); jy = {m: v(S["joint"][str(m)]) for m in jx}; dy = dict(zip(jx, [jy[jx[0]]] + [BIG_CURVE.get(i) for i in range(1, len(jx) - 2)] + [v(big["pre"]), bv]))
             body += line_chart([tok(m) for m in jx], [{"name": "joint EMO, LR 4.5e-4", "y": [jy[m] for m in jx], "color": "#f47230", "gap": True}, {"name": f"disjoint (merged model), group LR {big['lr']}", "y": [dy[m] for m in jx], "color": "#257de0", "gap": True}],
                                title="The 130B run: BEFORE the anneal up to 117B, AFTER it at 130B (held-out tuning set)", y_label="held-out CE", x_label="tokens trained (B)", xlabels=[f"{tok(m):.0f}" for m in jx], W=760, H=380)
